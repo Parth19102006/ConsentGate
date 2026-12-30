@@ -1,0 +1,23 @@
+name: P5 isolation
+on:
+  push:
+    branches: [qa/p5-isolation]
+
+permissions:
+  contents: read
+
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Check runtime versions
+        run: |
+          python --version
+          docker version
+          docker compose version
+      - name: Verify partner and journal-writer isolation
+        run: python -m demo.isolation.run
