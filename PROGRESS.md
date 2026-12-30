@@ -70,7 +70,7 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 ## P5 — Sender gateway and auditable enforcement
 
-**AWAITING VERIFICATION** by Mario on feat/p5-gateway. The corrected local build is ready for review. The deployment isolation gate remains open.
+**ACCEPTED** by Mario under Parth's standing delegation for the controlled synthetic topology at 90f7348e443183b87180f4a9112d58ba96690e13. Mario authorized P6 only.
 
 - backend/app/gateway/ implements the fixed HTTPX proxy, recursive projection, post-fetch authorization, redacted chain and bounded admin feeds. Alembic 0006 adds the sender journal. The P4 resolver supplies authoritative identities and policy scope. The [API contract](docs/api-contract.md) and [threat model](docs/threat-model.md) specify release ordering and failure behavior.
 - demo/gateway.py configures the local gateway. The [isolation probe](demo/README.md) uses separate partner and raw processes. The raw worker has only anonymous pipes and no listening socket. The live partner probe received only name and loan status, raw route 404, audit read 403 and CONSENT_REVOKED on the next call. Two entries verified.
@@ -88,4 +88,7 @@ Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing 
 - The Windows Git archive matched the commit ID and all 95 files after Git line-ending conversion. All 167 backend tests passed, along with Ruff lint and format (56 files), strict Pyright, pip check, Alembic and the live gateway probe. The local rehearsal used temporary paths and loopback for the role scripts. It verified allow, revoke, regrant, journal deletion and subsequent HTTP 503 for both verification and transfer.
 - The Compose file passed a static YAML check. Docker is unavailable on this host. The role scripts ran locally without the container permission checks. Access denial for the raw files, journal, protected checkpoint and key requires independent execution on a Linux container host.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P6–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+- Mario verified the exact archive, 167 tests, pinned installation, lint, formatting, type checks, migration, P1/P2 replays, live gateway and required-path regressions.
+- Mario reported that qa/p5-isolation at e755a6011facc732576b60fce39ad66bc44427a6 added only the test workflow. The [isolation run](https://github.com/Parth19102006/ConsentGate/actions/runs/52743109062) passed job 163241035662, including the partner and journal-writer permission and tamper checks. The [smoke run](https://github.com/Parth19102006/ConsentGate/actions/runs/52743108906) passed both jobs. GitHub job and step outcomes confirmed success. Raw logs were unavailable. The QA branch was kept separate. The result covers the tested Docker topology only.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P6 is authorized. P7–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

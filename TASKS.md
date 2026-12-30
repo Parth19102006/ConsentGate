@@ -50,6 +50,6 @@
 - [x] Run the private process probe, in-flight and rollback tests, and P1–P4 regressions.
 - [x] Correct required ancestor validation and verify the attached journal and protected-head mismatch locally.
 - [x] Prepare isolated role images, restricted mounts and executable boundary probes.
-- [ ] Mario independently reviews the corrected [gateway probe](demo/README.md), [transfer contract](docs/api-contract.md) and [checks](README.md).
-- [ ] Run `python -m demo.isolation.run` on a Docker Compose v2 host with Linux containers. Verify the partner and journal-writer filesystem denials.
-- [ ] Verify the intended deployment's isolation and checkpoint protection. Record acceptance and obtain a separate release before P6.
+- [x] Mario independently verified the corrected gateway at 90f7348e443183b87180f4a9112d58ba96690e13.
+- [x] Verify partner and journal-writer filesystem denials in [Docker CI](https://github.com/Parth19102006/ConsentGate/actions/runs/52743109062).
+- [x] Record delegated acceptance for the controlled topology and P6-only release.
