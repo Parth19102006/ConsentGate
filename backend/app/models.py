@@ -92,13 +92,19 @@ class ScanRun(Base):
     stage: Mapped[str]
     status: Mapped[str]
     classifier_revision: Mapped[str | None]
+    spec_revision: Mapped[str | None]
+    fixture_revision: Mapped[str | None]
+    reason_code: Mapped[str | None]
+    coverage: Mapped[dict[str, object] | None] = mapped_column(JSON)
 
 
 class Finding(Base):
     __tablename__ = "findings"
+    __table_args__ = (UniqueConstraint("run_id", "finding_key", name="uq_run_finding"),)
 
     id: Mapped[str] = mapped_column(primary_key=True)
     run_id: Mapped[str] = mapped_column(ForeignKey("scan_runs.id"))
+    finding_key: Mapped[str | None]
     path: Mapped[FieldPath] = mapped_column(JSON)
     observed_type: Mapped[str | None]
     expected_type: Mapped[str | None]

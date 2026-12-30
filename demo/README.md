@@ -14,6 +14,12 @@ Each run creates a temporary SQLite database, migrates it, seeds the demo, exerc
 
 The [intended contract](openapi/lending.json) is separate from the [synthetic records](fixtures/loans.json) and [saved cases](cases/loans.json). The test runner checks fixed outcomes for these fixtures. It uses no external targets.
 
+## Baseline discovery
+
+Run `python -m demo.scan` from the repository root with the same environment. The scanner uses the approved service and six saved cases, then prints each case ID, status, finding count and reason. Compare the results with the [baseline fixture](fixtures/baseline.json). The scanner writes redacted metadata inside the demo database. The CLI removes that temporary database when it exits.
+
+The clean case has zero findings. The leaky, nested and array cases produce 3, 3 and 4 findings respectively. Counts include container paths and distinct observed types. The two balance values share a path but have different types. Malformed JSON and HTTP 503 produce incomplete runs with no coverage claim.
+
 ## Local isolation
 
 The runner binds an ephemeral IPv4 loopback socket and serves the raw lending app only for the duration of the run. It disables proxy headers and access logs. The service requires exactly one authorization header with the per-run scanner credential before reading any record. The partner subprocess receives only its own credential over stdin. It attempts a direct request with a forged scanner role and must receive HTTP 403 with an empty body.

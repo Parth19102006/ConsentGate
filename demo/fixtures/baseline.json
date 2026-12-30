@@ -1,0 +1,8 @@
+{
+  "clean": {"status": "clean", "reason": null, "paths": []},
+  "leaky": {"status": "findings", "reason": null, "paths": [["phone"], ["pan"], ["internal_notes"]]},
+  "nested": {"status": "findings", "reason": null, "paths": [["customer"], ["customer", "address"], ["customer", "address", "city"]]},
+  "array": {"status": "findings", "reason": null, "paths": [["accounts"], ["accounts", null], ["accounts", null, "balance"]]},
+  "malformed": {"status": "incomplete", "reason": "invalid_response", "paths": []},
+  "error": {"status": "incomplete", "reason": "http_error", "paths": []}
+}

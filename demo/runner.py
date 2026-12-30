@@ -10,38 +10,21 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 from time import monotonic, sleep
-from typing import Literal
 
 import httpx
 import uvicorn
 from alembic.config import Config
-from backend.app.contracts import Contract
 from backend.app.db import open_database
+from backend.app.scanner.cases import Cases
 from demo.identities import Identities
 from demo.lending_api import DEMO, lending_api
 from demo.seed import seed
-from pydantic import Field
 from sqlalchemy import URL
 from sqlalchemy.orm import Session
 
 from alembic import command
 
 ROOT = DEMO.parent
-
-
-class Case(Contract):
-    id: str
-    subject_ref: str = Field(pattern=r"^subject-0[1-6]$")
-    expected_status: Literal[200, 503]
-    expected_schema: Literal["loan_summary", "invalid_json", "unavailable"]
-
-
-class Cases(Contract):
-    fixture_revision: Literal["1.0.0"]
-    operation_id: Literal["getLoan"]
-    partner_id: Literal["partner-01"]
-    purpose: Literal["loan_processing"]
-    cases: tuple[Case, ...] = Field(min_length=6, max_length=6)
 
 
 @contextmanager
@@ -101,10 +84,9 @@ def check_cases(port: int, scanner: str, manifest: Cases) -> None:
                 raise RuntimeError(f"{case.id}: fixture mismatch")
 
 
-def run() -> None:
-    manifest = Cases.model_validate_json((DEMO / "cases/loans.json").read_bytes())
-    identities = Identities()
-    with TemporaryDirectory() as directory, private_service(identities.scanner) as port:
+@contextmanager
+def demo_database(identities: Identities, origin: str) -> Generator[Session]:
+    with TemporaryDirectory() as directory:
         url = URL.create("sqlite", database=str(Path(directory) / "demo.sqlite3"))
         config = Config(str(ROOT / "backend/alembic.ini"))
         config.attributes["database_url"] = url
@@ -112,28 +94,36 @@ def run() -> None:
         engine = open_database(url)
         try:
             with Session(engine) as db, db.begin():
-                seed(db, identities, identities.admin, f"http://127.0.0.1:{port}")
-                if not identities.authorize_partner(
-                    db, identities.partner, manifest.operation_id, manifest.purpose
-                ):
-                    raise RuntimeError("Loan processing scope unavailable")
-                if identities.authorize_partner(
-                    db, identities.partner, manifest.operation_id, "marketing"
-                ):
-                    raise RuntimeError("Marketing scope was granted")
-                if identities.subject_session(db, identities.subject) != "subject-02":
-                    raise RuntimeError("Subject session unavailable")
-            check_cases(port, identities.scanner, manifest)
-            subprocess.run(
-                [sys.executable, "-m", "demo.partner_app", str(port)],
-                input=identities.partner,
-                text=True,
-                cwd=ROOT,
-                timeout=10,
-                check=True,
-            )
+                seed(db, identities, identities.admin, origin)
+                yield db
         finally:
             engine.dispose()
+
+
+def run() -> None:
+    manifest = Cases.model_validate_json((DEMO / "cases/loans.json").read_bytes())
+    identities = Identities()
+    with private_service(identities.scanner) as port:
+        with demo_database(identities, f"http://127.0.0.1:{port}") as db:
+            if not identities.authorize_partner(
+                db, identities.partner, manifest.operation_id, manifest.purpose
+            ):
+                raise RuntimeError("Loan processing scope unavailable")
+            if identities.authorize_partner(
+                db, identities.partner, manifest.operation_id, "marketing"
+            ):
+                raise RuntimeError("Marketing scope was granted")
+            if identities.subject_session(db, identities.subject) != "subject-02":
+                raise RuntimeError("Subject session unavailable")
+        check_cases(port, identities.scanner, manifest)
+        subprocess.run(
+            [sys.executable, "-m", "demo.partner_app", str(port)],
+            input=identities.partner,
+            text=True,
+            cwd=ROOT,
+            timeout=10,
+            check=True,
+        )
 
 
 if __name__ == "__main__":

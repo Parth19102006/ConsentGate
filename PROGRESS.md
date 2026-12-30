@@ -25,4 +25,13 @@
 - Windows, Python 3.14.3. Backend pytest 14/14 passed, including migration round trips, wrong-role and duplicate credentials, session expiry and database checks. Ruff lint and format and strict Pyright passed. No common credential patterns matched the staged backend and demo files. Hosted CI remains unrun.
 - The raw service uses an ephemeral loopback port and per-run scanner credential on a trusted host. The partner can reach the listener locally but cannot read raw records with partner credentials. P1 establishes scope checks and a draft policy. Transfer enforcement remains future work.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P2–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
+## P2 — OpenAPI discovery and deterministic scanner
+
+**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p2-scanner, based on P1 closeout aabdbff7ef4ad41d0743eec46bdf0d81fe12d601. See the P2 commit on this branch for the exact diff. No push or pull request.
+
+- backend/app/scanner/ contains the case registry, JSON limits, OpenAPI reader, path comparator and transactional scanner. backend/app/models.py and Alembic revision 0003 store redacted coverage, reason codes, revisions and stable finding keys. demo/scan.py runs the saved baseline against the private service using the shared demo runner.
+- The [baseline fixture](demo/fixtures/baseline.json) records one clean case, three cases with findings and two incomplete cases. Two live replays produced identical sets of ten finding keys across 12 run records and 20 finding rows. All three planted scalar leaks and the nested and array paths were observed.
+- Windows, Python 3.14.3. Clean staged export passed pip check, Ruff lint and format (27 files), strict Pyright and 25/25 pytest cases. The scanner and P1 runner passed standalone. The migration preserved existing P1 rows. Tests covered absent optional fields, missing required fields, wrong types, open schemas, bounded references, invalid manifests, unsupported operations, malformed data, redirects, deadlines, privacy and storage.
+- The [API contract](docs/api-contract.md) documents the bounded JSON subset. Unknown keys outside the approved vocabulary share a redacted label. Incomplete cases never report clean. No new public routes. Hosted CI remains unrun.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P3–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
