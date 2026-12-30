@@ -1,1 +1,54 @@
 # ConsentGate
+
+ConsentGate checks which fields an API can release to a partner for a specific purpose. The P0 foundation exposes a health endpoint and a status page. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
+
+## Local setup
+
+Use Python 3.14, Node.js 24 and npm 11. From the repository root, create a virtual environment and activate it. On Windows use `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
+
+```sh
+python -m venv .venv
+```
+
+In the activated environment, start the backend from the repository root.
+
+```sh
+cd backend
+python -m pip install -r requirements.txt
+python -m alembic upgrade head
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+The database defaults to backend/consentgate.sqlite3. Set the CONSENTGATE_DATABASE environment variable to override its file path. See .env.example for the default.
+
+In a second terminal from the root, start the frontend.
+
+```sh
+cd frontend
+npm ci
+npm run dev
+```
+
+Open http://127.0.0.1:5173 and check for “API online”. The direct endpoint at http://127.0.0.1:8000/api/health returns `{"status":"ok"}`.
+
+## Verify P0
+
+From backend/ in the activated environment, run the following checks.
+
+```sh
+python -m pip check
+python -m ruff check .
+python -m ruff format --check .
+python -m pyright
+python -m pytest -q
+```
+
+From frontend/ run these checks. The build includes TypeScript checking.
+
+```sh
+npm run lint
+npm test
+npm run build
+```
+
+The P0 exit gate requires reproducible health and test checks from a fresh checkout, a secret-free diff and documented reuse decisions. See [review tasks](TASKS.md) for outstanding recovery work.

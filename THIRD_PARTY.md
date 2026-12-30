@@ -1,0 +1,27 @@
+# Predecessor review
+
+The [dpdpa repository](https://github.com/AnayGawande09/dpdpa) and ConsentGate each exposed only a main branch in GitHub branch searches. The local sibling checkout is at 8a882f5b20bb1eed9a294046f9d230268167704e, an earlier detection milestone. The review used the [roadmap revision](https://github.com/AnayGawande09/dpdpa/tree/6a44945a8762d03af06956fab08be2d85adaf155) for the newer modules. Both reviews were read-only.
+
+## Permission and recovery
+
+The local tree contained no license or attribution notice. At the pinned revision, GitHub returned 404 for LICENSE, LICENSE.md, LICENSE.txt, COPYING, NOTICE and pyproject.toml. The README supplied no reuse terms. The roadmap also records an absent license. Team permission and applicable terms remain unconfirmed. No predecessor code, tests, data or artwork were imported. Obtain written authorization and document the exact files, revision, terms and notices before any future import.
+
+Slides 8 and 13 of the Team Free Fall deck describe a consent and purpose prototype. The predecessor's SCOPE.md and README describe batch analysis. Its ProcessingContext references a dataset scan and stores a consent status. Its minimization tests check categories by purpose. No subject-specific grant, withdrawal or transfer gateway was located. The prototype's denial, grant and revocation tests could not run. Request its repository, branch or archive and test instructions from the team. Verify all three behaviors before considering migration.
+
+## File decisions
+
+| Source at pinned revision | Decision and reason |
+| --- | --- |
+| app/pipeline/detection.py, tests/test_detection.py | Rewrite for scalar JSON samples. Pandas and spaCy tie the original to batch inputs. Format matches alone cannot establish validity. |
+| app/pipeline/classification.py, tests/test_classification.py | Rewrite with exact aliases and evidence. Keep classification outside authorization. |
+| app/pipeline/rules_engine.py, app/rules/rules.json, tests/test_data_minimization.py | Skip batch rules. Use an independent field allowlist for each partner, operation and purpose. |
+| app/models/processing_context.py | Replace with versioned grants bound to a subject, partner, purpose and field scope. |
+| app/pipeline/gap_detector.py | Write new explanations keyed to transfer reasons. |
+| app/db.py, app/models/, alembic/ | Start fresh migrations. The dataset model has a different lifecycle. |
+| app/security.py, app/routers/auth.py, tests/test_auth.py | Skip demo authentication. Tokens with subject and expiry alone lack the required role and purpose boundaries. |
+| app/audit.py, app/models/audit_log.py, tests/test_audit_log.py | Replace ordinary event inserts with independently tested redaction, chaining and checkpoints. |
+| app/pipeline/report_generator.py, app/routers/reports.py | Defer. Any export must use redacted evidence. |
+| frontend/ | Build a separate React interface for live transfers. |
+| app/routers/ingestion.py, dataset models, app/pipeline/risk_engine.py | Exclude uploads and batch risk scoring. |
+
+The Python and npm locks enumerate third-party packages. Review distribution terms and dependency advisories before release.
