@@ -16,10 +16,12 @@ def lending_api(scanner_token: str, *, fixture_sha256: str | None = None) -> Fas
         raise ValueError("A scanner credential is required")
     expected = f"Bearer {scanner_token}".encode()
     fixture = (DEMO / "fixtures/loans.json").read_bytes()
-    if fixture_sha256 is not None and sha256(fixture).hexdigest() != fixture_sha256:
+    actual_sha256 = sha256(fixture).hexdigest()
+    if fixture_sha256 is not None and actual_sha256 != fixture_sha256:
         raise ValueError("Fixture revision mismatch")
     loans = json.loads(fixture)
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+    app.state.fixture_sha256 = actual_sha256
 
     @app.get("/loans/{subject_ref}")
     def get_loan(subject_ref: str, request: Request) -> Response:

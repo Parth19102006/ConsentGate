@@ -47,7 +47,12 @@ def approved_origin(db: Session, origin: str) -> ApiService:
 
 
 async def collect(
-    client: httpx.AsyncClient, case: Case, operation: Operation, redactor: PathRedactor
+    client: httpx.AsyncClient,
+    case: Case,
+    operation: Operation,
+    redactor: PathRedactor,
+    *,
+    expected_fixture_sha256: str | None = None,
 ) -> tuple[Comparison | None, str | None]:
     path = ROUTE.replace("{subject_ref}", case.subject_ref)
     try:
@@ -59,6 +64,12 @@ async def collect(
                 return None, "unexpected_status"
             if status != 200:
                 return None, "http_error"
+            actual = response.extensions.get("verified_fixture_sha256")
+            if (
+                expected_fixture_sha256 is not None
+                and actual != expected_fixture_sha256
+            ):
+                return None, "fixture_unverified"
             media = (
                 response.headers.get("content-type", "").split(";")[0].strip().lower()
             )
@@ -76,7 +87,10 @@ async def collect(
         value = decode(bytes(body), MAX_BYTES)
         if case.expected_schema != "loan_summary":
             return None, "unexpected_fixture"
-        return compare(operation.schema, value, redactor=redactor), None
+        comparison = compare(operation.schema, value, redactor=redactor)
+        if expected_fixture_sha256 is not None and isinstance(actual, str):
+            comparison.fixture_sha256 = actual
+        return comparison, None
     except TimeoutError, httpx.TimeoutException:
         return None, "timeout"
     except httpx.HTTPError, httpx.InvalidURL:

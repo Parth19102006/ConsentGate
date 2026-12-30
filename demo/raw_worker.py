@@ -34,6 +34,7 @@ async def run() -> None:
     metadata = {
         "status": response.status_code,
         "media": response.headers.get("content-type", ""),
+        "fixture_sha256": app.state.fixture_sha256,
     }
     sys.stdout.buffer.write(json.dumps(metadata).encode() + b"\n" + response.content)
 

@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
@@ -14,6 +15,12 @@ from ..scanner.json_data import InvalidData, decode, mapping
 ORIGIN = "http://lending.internal"
 MAX_BYTES = 64 * 1024
 TIMEOUT = 3.0
+
+
+@dataclass(frozen=True)
+class FetchedLoan:
+    body: dict[str, object]
+    fixture_sha256: str | None
 
 
 class PrivateTransport(httpx.AsyncBaseTransport):
@@ -72,10 +79,20 @@ class PrivateTransport(httpx.AsyncBaseTransport):
             status, media = metadata.get("status"), metadata.get("media")
             if type(status) is not int or not isinstance(media, str):
                 raise InvalidData("Invalid response metadata")
+            actual = metadata.get("fixture_sha256")
+            if self.fixture_sha256 is not None and (
+                not isinstance(actual, str)
+                or not re.fullmatch(r"[0-9a-f]{64}", actual)
+                or actual != self.fixture_sha256
+            ):
+                raise InvalidData("Unverified fixture")
             return httpx.Response(
                 status,
                 headers={"content-type": media},
                 stream=httpx.ByteStream(bytes(data)),
+                extensions={
+                    "verified_fixture_sha256": actual if self.fixture_sha256 else None
+                },
             )
         finally:
             if process.returncode is None:
@@ -85,7 +102,7 @@ class PrivateTransport(httpx.AsyncBaseTransport):
 
 async def fetch(
     subject_ref: str, token: str, transport: httpx.AsyncBaseTransport
-) -> dict[str, object]:
+) -> FetchedLoan:
     if not re.fullmatch(r"subject-[0-9]{2}", subject_ref):
         raise InvalidData("Invalid subject")
     async with (
@@ -117,4 +134,10 @@ async def fetch(
             if len(body) + len(chunk) > MAX_BYTES:
                 raise InvalidData("Oversized upstream response")
             body.extend(chunk)
-        return mapping(decode(bytes(body), MAX_BYTES))
+        actual = response.extensions.get("verified_fixture_sha256")
+        return FetchedLoan(
+            mapping(decode(bytes(body), MAX_BYTES)),
+            actual
+            if isinstance(transport, PrivateTransport) and isinstance(actual, str)
+            else None,
+        )

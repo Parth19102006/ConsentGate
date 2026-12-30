@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from pydantic import Field
 from sqlalchemy import Table, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +30,10 @@ class TransferContext(Contract):
     policy_id: UUID | None
     operation_id: str
     path_scope: UUID
+    # Omit absent metadata to preserve canonical bytes for older entries.
+    fixture_sha256: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None
+    )
 
 
 class Entry(AuditEntry):

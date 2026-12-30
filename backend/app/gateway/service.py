@@ -31,7 +31,7 @@ from ..scanner.comparator import PathRedactor
 from ..scanner.json_data import InvalidData
 from .audit import AuditFailure, Journal, TransferContext
 from .projection import project
-from .proxy import ORIGIN, PrivateTransport, fetch
+from .proxy import ORIGIN, FetchedLoan, PrivateTransport, fetch
 
 router = APIRouter()
 
@@ -126,7 +126,7 @@ class Gateway:
         actor: Credential,
         initial: Resolution,
         before: Snapshot | None,
-        raw: dict[str, object] | None,
+        raw: FetchedLoan | None,
         start: float,
     ) -> Response:
         journal = self.journal
@@ -165,7 +165,7 @@ class Gateway:
                     else:
                         try:
                             projection = project(
-                                raw,
+                                raw.body,
                                 result.fields,
                                 before.policy.required,
                                 self.redactor,
@@ -202,6 +202,7 @@ class Gateway:
                     else None,
                     operation_id=OPERATION,
                     path_scope=UUID(self.redactor.scope_id),
+                    fixture_sha256=raw.fixture_sha256 if raw is not None else None,
                 )
                 journal.append(db, store, head, event, context)
         if payload is None:

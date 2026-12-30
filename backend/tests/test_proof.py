@@ -15,7 +15,14 @@ from demo.proof import run
 from sqlalchemy.orm import Session
 
 from app.contracts import FieldDecision, Reason, TransferEvent
-from app.gateway.audit import GENESIS, Entry, Journal, TransferContext, entry_hash
+from app.gateway.audit import (
+    GENESIS,
+    Entry,
+    Journal,
+    TransferContext,
+    canonical,
+    entry_hash,
+)
 from app.proof import Observation, ProofSession, Scenario, summarize
 from app.registry import PolicyView
 from app.scanner.comparator import PathRedactor, compare
@@ -36,7 +43,7 @@ SCENARIO = Scenario(
     uuid4(),
     "loan_processing",
     "1.0.0",
-    "fixture",
+    "a" * 64,
     "1.0.0",
     "spec",
     "rules",
@@ -90,10 +97,13 @@ def observation(
                 grant_id=uuid4(),
                 operation_id="getLoan",
                 path_scope=UUID(redactor.scope_id),
+                fixture_sha256=SCENARIO.fixture_sha256,
             ),
         )
         entry = entry.model_copy(update={"current_hash": entry_hash(entry)})
-    return Observation(SCENARIO, result, redactor.scope_id, comparison, entry)
+    return Observation(
+        SCENARIO, result, redactor.scope_id, comparison, entry, SCENARIO.fixture_sha256
+    )
 
 
 def test_live_proof_and_negative_controls() -> None:
@@ -108,6 +118,7 @@ def test_live_proof_and_negative_controls() -> None:
     first, second = proofs
     for proof in (first, second):
         assert proof["status"] == "clean" and proof["audit_verified"]
+        assert proof["fixture_sha256"] == proof["protected_fixture_sha256"]
         assert proof["policy_version"] == proof["consent_version"] == 1
         assert not proof["new"] and not proof["persists"]
         assert all(item["action"] == "strip" for item in proof["resolved"])
@@ -136,6 +147,51 @@ def test_explicit_review_is_required() -> None:
     report = run(approval="publish loan-v1:2")
     assert report["status"] == "review_required"
     assert "proofs" not in report
+
+
+@pytest.mark.parametrize(
+    ("baseline_digest", "protected_digest", "status"),
+    [
+        ("a" * 64, "a" * 64, "clean"),
+        ("a" * 64, "b" * 64, "inconclusive"),
+        ("a" * 64, None, "inconclusive"),
+        (None, "a" * 64, "inconclusive"),
+    ],
+)
+def test_observed_fixture_identity(
+    baseline_digest: str | None, protected_digest: str | None, status: str
+) -> None:
+    redactor = PathRedactor()
+    baseline = replace(
+        observation(RAW, redactor, protected=False), fixture_sha256=baseline_digest
+    )
+    protected = observation(CLEAN, redactor, protected=True)
+    assert protected.audit is not None
+    context = protected.audit.context.model_copy(
+        update={"fixture_sha256": protected_digest}
+    )
+    entry = protected.audit.model_copy(update={"context": context})
+    entry = entry.model_copy(update={"current_hash": entry_hash(entry)})
+    report = summarize(
+        baseline, replace(protected, audit=entry, fixture_sha256=protected_digest)
+    )
+    assert report["fixture_sha256"] == baseline_digest
+    assert report["protected_fixture_sha256"] == protected_digest
+    assert report["status"] == status
+    if status == "inconclusive":
+        assert report["reason"] == "fixture_unverified_or_mismatched"
+        assert not report["resolved"]
+
+
+def test_legacy_audit_entry_preserves_canonical_bytes() -> None:
+    entry = observation(CLEAN, PathRedactor(), protected=True).audit
+    assert entry is not None
+    legacy = json.loads(canonical(entry))
+    del legacy["context"]["fixture_sha256"]
+    encoded = json.dumps(legacy, sort_keys=True, separators=(",", ":"))
+    decoded = Entry.model_validate_json(encoded)
+    assert decoded.context.fixture_sha256 is None
+    assert canonical(decoded) == encoded
 
 
 def test_remaining_and_new_findings() -> None:

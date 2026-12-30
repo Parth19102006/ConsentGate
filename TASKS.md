@@ -59,5 +59,7 @@
 - [x] Link findings to the approved case, contract, fixture, policy and audit evidence.
 - [x] Require explicit publication review and verify two authorized replays with separate negative controls.
 - [x] Test residual, new and inconclusive results, including mismatched identities and failed requests.
-- [ ] Mario independently reproduces the [proof](demo/README.md) and [checks](README.md).
-- [ ] Record acceptance and obtain a separate release before P7.
+- [x] Record the verified dataset fingerprint for each observation and require equality before closure.
+- [x] Check equal, unequal and missing fingerprints and legacy audit serialization locally.
+- [ ] Parth independently verifies the corrected [proof](demo/README.md) and [checks](README.md).
+- [ ] Record acceptance and Parth's explicit release before P7.

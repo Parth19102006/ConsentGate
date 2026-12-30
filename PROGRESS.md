@@ -93,11 +93,17 @@ Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing 
 
 ## P6 — Proof and remediation loop
 
-**AWAITING VERIFICATION** by Mario on feat/p6-proof, based on P5 closeout 7053c6a8e29df0aa1eec36962ff941cbcb701d9c.
+**AWAITING VERIFICATION** by Parth on feat/p6-proof, based on P5 closeout 7053c6a8e29df0aa1eec36962ff941cbcb701d9c.
 
 - backend/app/proof.py links baseline findings to a reviewed policy and verified transfer evidence. backend/app/scanner/service.py returns the run ID and supports protected observations. backend/app/gateway/proxy.py, demo/raw_worker.py and demo/lending_api.py support exact fixture pinning.
 - demo/proof.py requires explicit version approval before publication. The [procedure](demo/README.md) and [comparison contract](docs/api-contract.md) document the local JSON output, case scope and limits. The runner uses disposable storage.
 - The interactive clean export produced two clean authorized replays of leaky. Both resolved phone, pan and internal_notes via audited strips. No remaining or new findings. Marketing and revoked controls returned their expected denials separately. The final audit sequence was four.
 - All 197 pytest cases passed, including 30 P6 tests in backend/tests/test_proof.py. Ruff lint and format (59 files), strict Pyright, pip check and Alembic passed. The suite covers identity mismatches, opaque scopes, failure states, policy approval and audit binding. No new hosted CI, push, merge or deployment.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P7–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+### P6 dataset identity correction
+
+- Mario's review of 2fa60d1152f0f7f3aa31c90437a4889938c027fc found that a protected observation could inherit the baseline fingerprint. The worker now reports the fingerprint of the bytes it parsed. The scanner records the verified baseline fingerprint and the gateway records the protected fingerprint in the audit context. The proof checks both against the approved dataset. Missing or unequal fingerprints produce an inconclusive result with no resolved findings.
+- The optional audit field preserves legacy serialization. The protected run links its transfer ID, sequence and audit hash in existing coverage metadata. The local CLI uses temporary storage.
+- The corrected local suite passed 202 pytest cases, including four dataset comparisons and a legacy audit serialization regression. Both matched replays still resolved all three paths. Ruff lint and formatting (59 files), strict Pyright, pip check and Alembic upgrade passed.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P7–P9 remain pending. Parth will personally verify P6 and decide whether to release P7.

@@ -83,6 +83,7 @@ class Comparison:
     assessments: dict[FieldPath, Assessment] = field(
         default_factory=dict[FieldPath, Assessment]
     )
+    fixture_sha256: str | None = None
 
 
 def compare(

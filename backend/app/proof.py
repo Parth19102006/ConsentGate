@@ -54,6 +54,7 @@ class Observation:
     scope: str
     comparison: Comparison | None
     audit: Entry | None = None
+    fixture_sha256: str | None = None
 
 
 def summarize(baseline: Observation, protected: Observation) -> dict[str, object]:
@@ -72,7 +73,8 @@ def summarize(baseline: Observation, protected: Observation) -> dict[str, object
         "contract_version": scenario.spec_revision,
         "spec_sha256": scenario.spec_sha256,
         "fixture_revision": scenario.fixture_revision,
-        "fixture_sha256": scenario.fixture_sha256,
+        "fixture_sha256": baseline.fixture_sha256,
+        "protected_fixture_sha256": protected.fixture_sha256,
         "classifier_revision": scenario.classifier_revision,
         "policy_version": scenario.policy_version,
         "policy_id": str(scenario.policy_id),
@@ -116,6 +118,13 @@ def summarize(baseline: Observation, protected: Observation) -> dict[str, object
     ):
         return {**report, "reason": "unverified_transfer"}
     event, context = entry.event, entry.context
+    if (
+        not baseline.fixture_sha256
+        or baseline.fixture_sha256 != scenario.fixture_sha256
+        or protected.fixture_sha256 != baseline.fixture_sha256
+        or context.fixture_sha256 != protected.fixture_sha256
+    ):
+        return {**report, "reason": "fixture_unverified_or_mismatched"}
     if (
         event.partner_id != scenario.partner_id
         or context.subject_id != scenario.subject_id
@@ -291,12 +300,13 @@ class ProofSession:
         comparison: Comparison | None,
         reason: str | None,
         audit: Entry | None = None,
+        *,
+        fixture_sha256: str | None = None,
     ) -> Observation:
         scope = self.redactor.scope_id
         identity = {
             "spec_sha256": self.scenario.spec_sha256,
             "path_scope": scope,
-            "fixture_sha256": self.scenario.fixture_sha256,
             "operation": OPERATION,
             "route": ROUTE,
             "purpose": PURPOSE,
@@ -305,8 +315,12 @@ class ProofSession:
             "partner_id": str(self.scenario.partner_id),
             "subject_id": str(self.scenario.subject_id),
         }
+        if fixture_sha256 is not None:
+            identity["fixture_sha256"] = fixture_sha256
         if audit:
             identity["transfer_id"] = str(audit.event.transfer_id)
+            identity["audit_hash"] = audit.current_hash
+            identity["audit_sequence"] = str(audit.sequence)
         result = persist(
             self.db,
             self.service,
@@ -318,7 +332,9 @@ class ProofSession:
             stage=stage,
         )
         self.db.commit()
-        return Observation(self.scenario, result, scope, comparison, audit)
+        return Observation(
+            self.scenario, result, scope, comparison, audit, fixture_sha256
+        )
 
     async def baseline(self, scanner_token: str) -> Observation:
         role = self.db.scalar(
@@ -346,18 +362,31 @@ class ProofSession:
         ) as client:
             try:
                 comparison, reason = await collect(
-                    client, self.case, self.operation, self.redactor
+                    client,
+                    self.case,
+                    self.operation,
+                    self.redactor,
+                    expected_fixture_sha256=self.scenario.fixture_sha256,
                 )
             except InvalidData, OSError, ValueError:
                 comparison, reason = None, "upstream_failure"
-        return self.record("raw", comparison, reason)
+        return self.record(
+            "raw",
+            comparison,
+            reason,
+            fixture_sha256=comparison.fixture_sha256
+            if comparison is not None
+            else None,
+        )
 
-    def verified_entry(self, transfer_id: UUID) -> Entry:
+    def verified_entry(self, transfer_id: UUID, previous_sequence: int) -> Entry:
         with self.journal.locked_head(self.service.organization_id, write=False) as (
             _,
             head,
         ):
             self.journal.verify(self.db, head)
+            if head.sequence != previous_sequence + 1:
+                raise AuditFailure("No unique new transfer")
             table: Table = self.db.connection().info["audit_records"]
             row = self.db.scalar(
                 select(table.c.body).where(
@@ -370,6 +399,7 @@ class ProofSession:
             entry = Entry.model_validate_json(row)
             if (
                 entry.event.transfer_id != transfer_id
+                or entry.context.subject_id != self.scenario.subject_id
                 or entry.context.service_id
                 != self.journal.pseudonym("service", self.service.id)
             ):
@@ -401,6 +431,10 @@ class ProofSession:
         entry = None
         reason = None
         try:
+            with self.journal.locked_head(
+                self.service.organization_id, write=False
+            ) as (_, head):
+                previous_sequence = head.sequence
             async with (
                 asyncio.timeout(TIMEOUT),
                 httpx.AsyncClient(
@@ -441,7 +475,11 @@ class ProofSession:
                     comparison = compare(
                         self.operation.schema, value, redactor=self.redactor
                     )
-                    entry = self.verified_entry(UUID(response.headers["X-Transfer-ID"]))
+                    entry = self.verified_entry(
+                        UUID(response.headers["X-Transfer-ID"]), previous_sequence
+                    )
+                    if entry.context.fixture_sha256 != self.scenario.fixture_sha256:
+                        reason = "fixture_unverified_or_mismatched"
         except httpx.TimeoutException, TimeoutError:
             reason = "timeout"
         except (
@@ -456,5 +494,9 @@ class ProofSession:
         ):
             reason = "invalid_response_or_audit"
         return self.record(
-            "protected", comparison if not reason else None, reason, entry
+            "protected",
+            comparison if not reason else None,
+            reason,
+            entry,
+            fixture_sha256=entry.context.fixture_sha256 if entry is not None else None,
         )
