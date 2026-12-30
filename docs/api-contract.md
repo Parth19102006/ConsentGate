@@ -90,6 +90,8 @@ The gateway accepts only a successful uncompressed JSON object with UTF-8 text. 
 
 The gateway rechecks identity, binding, service, grant and policy state after fetching. It commits the decision and audit record under the same SQLite writer lock as consent changes. The partner receives the body only after the independent checkpoint commits. See the [threat model](threat-model.md) for the ordering and partial-failure behavior.
 
+For a required nested path, every ancestor and leaf must exist with the expected shape in every relevant array element. An empty array fails when it would omit a required leaf. Missing optional branches and empty optional arrays may be omitted. Projection preserves positions in populated arrays. Exact literal paths drive policy matching. Only the audit metadata uses redacted path segments.
+
 | Admin route | Result |
 | --- | --- |
 | `GET /api/transfers` | Redacted transfer events |

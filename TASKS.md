@@ -48,5 +48,8 @@
 - [x] Enforce fixed scope, validate and project the raw response, and recheck consent and policy before release.
 - [x] Persist redacted decisions, verify the chain against a separate checkpoint and expose bounded admin reads.
 - [x] Run the private process probe, in-flight and rollback tests, and P1–P4 regressions.
-- [ ] Mario independently verifies the [gateway probe](demo/README.md), [transfer contract](docs/api-contract.md) and [checks](README.md).
+- [x] Correct required ancestor validation and verify the attached journal and protected-head mismatch locally.
+- [x] Prepare isolated role images, restricted mounts and executable boundary probes.
+- [ ] Mario independently reviews the corrected [gateway probe](demo/README.md), [transfer contract](docs/api-contract.md) and [checks](README.md).
+- [ ] Run `python -m demo.isolation.run` on a Docker Compose v2 host with Linux containers. Verify the partner and journal-writer filesystem denials.
 - [ ] Verify the intended deployment's isolation and checkpoint protection. Record acceptance and obtain a separate release before P6.

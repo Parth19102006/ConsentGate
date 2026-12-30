@@ -70,7 +70,7 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 ## P5 — Sender gateway and auditable enforcement
 
-**AWAITING VERIFICATION** by Mario on feat/p5-gateway, based on P4 acceptance 7848561ef68a3db2061469db738b327dfe908c77. Local implementation complete. The independent deployment isolation gate remains open.
+**AWAITING VERIFICATION** by Mario on feat/p5-gateway. The corrected local build is ready for review. The deployment isolation gate remains open.
 
 - backend/app/gateway/ implements the fixed HTTPX proxy, recursive projection, post-fetch authorization, redacted chain and bounded admin feeds. Alembic 0006 adds the sender journal. The P4 resolver supplies authoritative identities and policy scope. The [API contract](docs/api-contract.md) and [threat model](docs/threat-model.md) specify release ordering and failure behavior.
 - demo/gateway.py configures the local gateway. The [isolation probe](demo/README.md) uses separate partner and raw processes. The raw worker has only anonymous pipes and no listening socket. The live partner probe received only name and loan status, raw route 404, audit read 403 and CONSENT_REVOKED on the next call. Two entries verified.
@@ -78,5 +78,14 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 - Tests covered wrong role, subject and purpose, missing consent, stale policy and concurrent withdrawal, logout during fetch, unknown nested fields, explicit masking, response failures, eight concurrent appends, filtering and pagination. Tampering, deletion, reordering, a recomputed tail and a missing or corrupted checkpoint blocked release.
 - The sender commit is the authorization ordering point. A failed sender commit rolls back the head update. A later checkpoint failure denies the response and leaves the chain blocked until independently reconciled. The external checkpoint requires a trusted storage boundary.
 - Docker, WSL and Python Unix sockets were unavailable on this host. The local pipe topology verifies the raw network boundary only. A separate deployment and filesystem isolation review is pending. No push, merge or deployment.
+
+### P5 corrections
+
+Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing required ancestor in a later array element and a shared filesystem boundary. The correction snapshot is 7b4ea346ffa21e7fe9057a6c666957ec30d64bbc.
+
+- backend/app/gateway/projection.py now validates every required prefix per occurrence and separates literal rule matching from redacted audit paths. backend/tests/test_projection.py adds 20 cases for malformed, missing, optional and empty branches.
+- backend/app/db.py and gateway/audit.py and feed.py support an attached journal database. backend/tests/test_gateway.py verifies that deleting a journal entry blocks release and verification while leaving sender state intact. The [portable topology](demo/README.md) uses separate role images and volumes under demo/isolation/.
+- The Windows Git archive matched the commit ID and all 95 files after Git line-ending conversion. All 167 backend tests passed, along with Ruff lint and format (56 files), strict Pyright, pip check, Alembic and the live gateway probe. The local rehearsal used temporary paths and loopback for the role scripts. It verified allow, revoke, regrant, journal deletion and subsequent HTTP 503 for both verification and transfer.
+- The Compose file passed a static YAML check. Docker is unavailable on this host. The role scripts ran locally without the container permission checks. Access denial for the raw files, journal, protected checkpoint and key requires independent execution on a Linux container host.
 
 The [roadmap](ROADMAP.md) defines all phase gates. P6–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

@@ -35,3 +35,19 @@ Run `python -m demo.gateway_probe` separately from the P1 and P2 runners. P5 use
 The partner probe checks that the gateway has no direct raw route (404), the partner cannot read administrative events (403) and the allowed response contains only name and loan status. After revocation, a fresh partner process receives 403 with CONSENT_REVOKED. The admin verifies the two audit entries. No process receives the other roles' credentials from the probe.
 
 This test establishes the local network boundary for the pipe-based topology. The processes share a trusted operating-system account and synthetic source files. It does not establish isolation against a privileged local user or prove container, host or production network controls. A deployment must independently verify the actual network, filesystem and checkpoint permissions.
+
+## P5 independent boundary test
+
+From the repository root on a host with Docker Compose v2 and Linux containers, run `python -m demo.isolation.run`. The [runner](isolation/run.py) builds the [two images](isolation/Dockerfile), creates an isolated project with a random name, and removes that project's disposable volumes on exit. Use a local test engine with access to the base image and Python packages. The [configuration](isolation/compose.yml) publishes no host ports and uses an internal network. Each runtime uses a non-root identity, a read-only root filesystem and no Linux capabilities.
+
+| Role | Access |
+| --- | --- |
+| Offline provisioner | Creates fresh synthetic credentials and databases, then exits. |
+| Gateway | Sender state, separate attached journal, trusted checkpoint and keys. Launches the raw worker over private pipes. |
+| Partner | Client image and read-only partner credential. |
+| Reviewer | Client image and read-only admin and subject credentials. |
+| Journal writer | Journal volume only, with networking disabled. |
+
+The [role probes](isolation/roles.py) attempt read and write opens on forbidden files, including the raw source, fixtures, checkpoint and signing key. A successful forbidden open fails the run. The partner checks the raw route and admin endpoints, receives the approved projection and verifies withdrawal. The reviewer verifies both entries and regrants consent. The writer deletes the second entry from the disposable journal. The reviewer and the newly authorized partner must then receive HTTP 503 with AUDIT_UNAVAILABLE. A zero exit status requires every check to pass.
+
+The Windows rehearsal exercised the application sequence with temporary paths and loopback. Actual container permissions remain unverified. The host administrator and container engine are trusted.
