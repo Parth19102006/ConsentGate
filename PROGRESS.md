@@ -45,4 +45,13 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 - Mario verified the corrected Git archive against the exact commit and file bytes. Pinned installation, pip check, Ruff lint and format (27 files), strict Pyright, Alembic and all 28 tests passed. The P1 partner probe returned HTTP 403. Both P2 replays matched the 0/3/3/4 baseline with malformed JSON and HTTP 503 incomplete.
 - Independent reproductions confirmed six incomplete cases without HTTP access for the invalid optional null type. Unknown sibling keys produced 2/3/4 root, nested and array findings. Labels remained stable within a scope and rotated across scopes. No raw key markers appeared. Both correction items are closed. Production isolation remains a P5 gate.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P3 is authorized. P4–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+## P3 — PII classification and evidence
+
+**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p3-classification at 7f7aa20c1a02595e1a3426cf34e15f1e883a883e. The classifier was implemented independently from the approved requirements.
+
+- backend/app/core/classification.py supplies local field rules and fixed explanations. The scanner aggregates mixed observations and stores sanitized evidence alongside the existing P2 identities. Alembic revision 0004 adds nullable fields for classification, band and evidence. No predecessor code or AI was used.
+- demo/fixtures/classification/ holds 72 synthetic examples. demo/evaluate.py reports metrics for the 36 held-out cases. [Evaluation](docs/evaluation.md) includes the exact build, fixture fingerprints, limitations and errors by category. Precision, recall and F1 were each 85% on 30 unambiguous examples. Six ambiguous cases remained unknown.
+- Clean Windows export passed all 67 backend tests, pip check, Ruff lint and format (32 files), strict Pyright, Alembic upgrade, the P1 partner probe, P2 replay and evaluation. The scanner retained its 0/3/3/4 baseline with malformed JSON and HTTP 503 incomplete. Tests verified absence of sensitive markers in logs and storage.
+- Updated README.md, docs/api-contract.md, docs/evaluation.md, PROGRESS.md and TASKS.md for review. No push, pull request or hosted CI run.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P4–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

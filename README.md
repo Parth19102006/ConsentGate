@@ -35,6 +35,8 @@ Open http://127.0.0.1:5173 and check for “API online”. The direct endpoint a
 
 From the repository root with the backend environment active, run `python -m demo.runner` to verify the lending cases and partner isolation. Run `python -m demo.scan` to compare the raw responses with the intended contract. Each command creates a temporary database. See the [demo guide](demo/README.md) for expected results.
 
+Run `python -m demo.evaluate` to reproduce the [synthetic classification evaluation](docs/evaluation.md). Its output contains aggregate metrics and error IDs.
+
 ## Verify the build
 
 From backend/ in the activated environment, run the following checks.

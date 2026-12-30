@@ -25,3 +25,11 @@
 - [x] Mario independently reproduced the [baseline](demo/README.md) and [checks](README.md) at 160b73d86279522339245eb111fff93e08728bbc.
 - [x] Record independent verification and close both P2 correction items in [progress](PROGRESS.md).
 - [x] Record P2 acceptance and P3-only authorization under Parth's delegation to Mario.
+
+## P3 review
+
+- [x] Implement independent classification with four dispositions and heuristic bands.
+- [x] Integrate sanitized finding evidence and verify P2 identity, storage privacy and mixed-sample behavior.
+- [x] Evaluate the held-out split and document uncertainty, false positives and false negatives.
+- [ ] Mario independently reproduces the [evaluation](docs/evaluation.md) and [checks](README.md).
+- [ ] Record verification and obtain a separate release before P4.

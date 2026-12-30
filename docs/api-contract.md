@@ -31,6 +31,12 @@ For future P6 comparisons, require matching exact contract digests, service, ope
 
 **Results** — Clean means the supported comparison completed without discrepancies. Findings means it completed with discrepancies. Incomplete means the comparison could not finish. Invalid case manifests and unapproved origins fail before any request. The public HTTP surface remains limited to health.
 
+## P3 finding evidence
+
+Completed scans record the classifier revision. Each finding stores classification, category, heuristic confidence band, evidence code, source, explanation and remediation. The existing numeric confidence column remains empty for these rules. Earlier findings retain their original metadata. Missing observations and mixed array samples receive an unknown assessment.
+
+The classifier runs locally on transient values and labels. It emits fixed descriptions without samples. The [evaluation](evaluation.md) documents uncertainty and errors. Classification is advisory and cannot authorize a transfer.
+
 ## Planned sender contract
 
 The [roadmap](../ROADMAP.md) section 4 lists the planned routes for identity, services, scans, policies, consent, transfers, audit and proof. Keep organization and subject boundaries on every read and write. Use typed errors with a trace ID and stable reason code. Never include raw payloads, exception strings or credentials.
