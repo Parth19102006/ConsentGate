@@ -58,7 +58,7 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 ## P4 — Consent registry and policy control plane
 
-**AWAITING VERIFICATION** by Mario on feat/p4-consent-policy, based on P3 acceptance 4ce0bcb. The P4 commit on this branch contains the implementation and evidence.
+**ACCEPTED** by Mario under Parth's delegation at 6b4ce560e2033f516be226a1f31cecb66011e11f on feat/p4-consent-policy. Mario authorized P5 only.
 
 - backend/app/auth.py, registry.py, authorization.py and core/decisions.py implement role-bound sessions, versioned grants and policy history, and deterministic decision checks. backend/app/main.py, contracts.py and models.py integrate the routes and storage. Alembic 0005 adds credentials, sessions, object access and consent events.
 - demo/control.py provisions the four separate identities offline. demo/seed.py supports initializing without an active grant. frontend/src/ConsentPortal.tsx and consent.ts implement the portal with the existing React shell and Vite proxy. The [API contract](docs/api-contract.md), [setup](README.md), .env.example, architecture and threat model document the scope.
@@ -66,4 +66,6 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 - Headless Chromium with Playwright exercised mobile sign-in, granting both fields, a partner allow decision, desktop revocation, a next-request CONSENT_REVOKED denial and logout. Browser storage remained empty. The installed Edge browser exited during startup, so the smoke used Playwright's Chromium shell.
 - Tests covered inactive, missing, expired and revoked consent, stale versions, role and organization isolation, wrong partner, purpose and subject, malformed policies, unknown fields, concurrent revocation and hashed credentials. P4 checks authorization without fetching data. The P5 transfer boundary and release recheck remain pending. No hosted CI, push, merge or deployment.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P5–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+- Mario verified the archive and pinned installs, all 114 backend and 7 frontend tests, lint, format, type checks, build, migration and P1–P3 replays. An independent Chromium run confirmed mobile grants, anonymous and scanner publication denial, wrong scope and stale version denial, immediate revocation, logout and empty browser storage. The first harness encountered a browser cleanup error. The corrected rerun exited cleanly.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P5 is authorized. P6–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

@@ -40,5 +40,5 @@
 - [x] Implement authenticated policy validation, drafting, publication and history.
 - [x] Verify deterministic decisions and next-request denial after revocation.
 - [x] Exercise role, scope and version boundaries and replay the earlier phases.
-- [ ] Mario independently verifies the [control plane](docs/api-contract.md) and [checks](README.md).
-- [ ] Record acceptance and obtain a separate release before P5.
+- [x] Mario independently verified the [control plane](docs/api-contract.md) and [checks](README.md) at 6b4ce560e2033f516be226a1f31cecb66011e11f.
+- [x] Record acceptance and the separate P5 release under Parth's delegation.
