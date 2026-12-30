@@ -14,7 +14,10 @@
 
 ## P1 — Controlled demo ecosystem and data foundation
 
-**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p1-demo, based on P0 closeout d8e9085ebff9a15f21029ee26828f8351e4c6092. See the P1 commit on this branch for the diff. No push or pull request.
+**ACCEPTED** for the controlled local synthetic demo. Mario independently verified commit c36692fae594f7d6cf696849da96dce820b65488 on feat/p1-demo. Under Parth's delegation, Mario authorized P2 only. No push or pull request.
+
+- Mario verified the Git archive and extracted bytes, installed pinned backend dependencies and passed pip check, Ruff lint and format, strict Pyright, Alembic upgrade and 14/14 tests. Both independent six-case replays passed, including the empty HTTP 403 partner denial. The roadmap blob matched the approved source.
+- The local trusted-host boundary leaves production isolation and fail-closed deployment verification for the P5 gate.
 
 - The [demo](demo/README.md) includes the private FastAPI lending service, separate OpenAPI fixture, saved cases, synthetic records, scoped identities, seed function, partner subprocess and repeatable runner.
 - Backend changes include SQLAlchemy models, SQLite foreign keys, Alembic revision 0002 and updated migration and demo tests. README.md and docs/ describe the local topology and contracts.

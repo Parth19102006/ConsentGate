@@ -13,5 +13,5 @@
 - [x] Implement the private lending service, separate intended contract and six saved synthetic cases.
 - [x] Seed scoped identities, consent and policy records. Add sender storage and migration.
 - [x] Verify replay, clean versus leaky responses, purpose denial, subject session and direct partner denial.
-- [ ] Mario independently reproduces the [demo](demo/README.md) and [checks](README.md) on feat/p1-demo.
-- [ ] Record verification and owner acceptance. Obtain separate authorization before P2.
+- [x] Mario independently reproduced the [demo](demo/README.md) and [checks](README.md) on feat/p1-demo.
+- [x] Record delegated acceptance for the controlled local demo and authorization for P2 only.
