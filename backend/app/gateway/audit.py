@@ -10,11 +10,10 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
-from sqlalchemy import select
+from sqlalchemy import Table, select
 from sqlalchemy.orm import Session
 
 from ..contracts import AuditEntry, Contract, TransferEvent
-from ..models import AuditRecord
 
 GENESIS = "0" * 64
 
@@ -123,10 +122,11 @@ class Journal:
             yield store, head
 
     def verify(self, db: Session, head: Head) -> None:
-        rows = db.scalars(
-            select(AuditRecord)
-            .where(AuditRecord.organization_id == str(head.organization_id))
-            .order_by(AuditRecord.sequence)
+        records: Table = db.connection().info["audit_records"]
+        rows = db.execute(
+            select(records.c.sequence, records.c.body)
+            .where(records.c.organization_id == str(head.organization_id))
+            .order_by(records.c.sequence)
         )
         previous = GENESIS
         count = 0
@@ -169,14 +169,14 @@ class Journal:
             current_hash=GENESIS,
         )
         entry = entry.model_copy(update={"current_hash": entry_hash(entry)})
-        db.add(
-            AuditRecord(
+        records: Table = db.connection().info["audit_records"]
+        db.execute(
+            records.insert().values(
                 organization_id=str(entry.organization_id),
                 sequence=entry.sequence,
                 body=canonical(entry),
             )
         )
-        db.flush()
         updated = head.model_copy(
             update={"sequence": entry.sequence, "current_hash": entry.current_hash}
         )

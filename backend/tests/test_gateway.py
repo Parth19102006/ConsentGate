@@ -13,18 +13,20 @@ from typing import Any
 import httpx
 import pytest
 from backend.tests.test_control import DRAFT, Api, control_api
+from demo.isolation.roles import writer
 from demo.seed import ORGANIZATION
+from sqlalchemy import URL, select
 from sqlalchemy import event as sql_event
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.contracts import FieldDecision, Reason
+from app.db import open_database
 from app.gateway.audit import GENESIS, AuditFailure, Journal
 from app.gateway.projection import project
 from app.gateway.proxy import MAX_BYTES, ORIGIN
 from app.gateway.service import Gateway
 from app.main import create_app
-from app.models import ApiService, AuditRecord
+from app.models import ApiService, AuditRecord, Base
 from app.scanner.comparator import PathRedactor
 from app.scanner.json_data import InvalidData
 
@@ -501,3 +503,43 @@ def test_recursive_projection() -> None:
         )
     with pytest.raises(InvalidData):
         project({"customer": {"name": "\ud800"}}, fields, (), PathRedactor())
+
+
+def test_attached_journal_is_separate_from_sender_state(tmp_path: Path) -> None:
+    records = tmp_path / "journal.sqlite3"
+    journal_db = open_database(URL.create("sqlite", database=str(records)))
+    try:
+        Base.metadata.tables["audit_records"].create(journal_db)
+    finally:
+        journal_db.dispose()
+    with control_api(tmp_path) as api:
+        engine = open_database(api.engine.url, journal_path=records)
+        journal = Journal(tmp_path / "checkpoint.sqlite3", token_bytes(32))
+        journal.initialize(ORGANIZATION)
+        api.app = create_app(
+            engine,
+            Gateway(
+                journal,
+                token_urlsafe(32),
+                httpx.MockTransport(lambda request: response()),
+            ),
+        )
+        try:
+            authorize(api)
+            assert get(api).status_code == 200
+            assert get(api).status_code == 200
+            assert api.send("audit/verify", "admin")["sequence"] == 2
+            assert len(api.send("transfers", "admin")["items"]) == 2
+            with api.engine.connect() as sender:
+                assert (
+                    sender.exec_driver_sql(
+                        "SELECT count(*) FROM audit_records"
+                    ).scalar()
+                    == 0
+                )
+            writer(records)
+            api.send("audit/verify", "admin", status=503)
+            assert get(api).status_code == 503
+            assert len(api.send("subject/consents", "subject")) == 1
+        finally:
+            engine.dispose()

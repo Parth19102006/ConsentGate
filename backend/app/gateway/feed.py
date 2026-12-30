@@ -5,12 +5,12 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import func, select
+from sqlalchemy import Table, func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from ..auth import Db, admin
 from ..contracts import Contract, Reason, TransferEvent
-from ..models import AuditRecord, Credential
+from ..models import Credential
 from .audit import AuditFailure, Entry, Head, Journal
 
 router = APIRouter(prefix="/api")
@@ -50,9 +50,10 @@ def events(
     partner_id: UUID | None = None,
 ) -> Page:
     head = verified(request, db, identity)
-    query = select(AuditRecord).where(
-        AuditRecord.organization_id == str(head.organization_id),
-        AuditRecord.sequence > after,
+    records: Table = db.connection().info["audit_records"]
+    query = select(records.c.body).where(
+        records.c.organization_id == str(head.organization_id),
+        records.c.sequence > after,
     )
     for name, value in (
         ("outcome", outcome),
@@ -61,10 +62,10 @@ def events(
     ):
         if value is not None:
             query = query.where(
-                func.json_extract(AuditRecord.body, "$.event." + name) == str(value)
+                func.json_extract(records.c.body, "$.event." + name) == str(value)
             )
-    rows = db.scalars(query.order_by(AuditRecord.sequence).limit(limit + 1)).all()
-    entries = [Entry.model_validate_json(row.body) for row in rows[:limit]]
+    rows = db.scalars(query.order_by(records.c.sequence).limit(limit + 1)).all()
+    entries = [Entry.model_validate_json(row) for row in rows[:limit]]
     cursor = entries[-1].sequence if len(rows) > limit else None
     if request.url.path == "/api/transfers":
         return Page(items=[entry.event for entry in entries], next_after=cursor)

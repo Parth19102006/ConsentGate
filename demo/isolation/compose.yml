@@ -1,0 +1,79 @@
+x-locked: &locked
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 64
+  tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+
+x-sender: &sender
+  <<: *locked
+  build:
+    context: ../..
+    dockerfile: demo/isolation/Dockerfile
+    target: sender
+  user: "10001:10000"
+
+x-probe: &probe
+  <<: *locked
+  build:
+    context: ../..
+    dockerfile: demo/isolation/Dockerfile
+    target: checks
+
+services:
+  provision:
+    <<: *sender
+    network_mode: none
+    command: ["init"]
+    volumes:
+      - state:/state
+      - journal:/journal
+      - trusted:/trusted
+      - partner:/partner
+      - reviewer:/reviewer
+
+  gateway:
+    <<: *sender
+    command: ["serve"]
+    networks: [private]
+    volumes:
+      - state:/state
+      - journal:/journal
+      - trusted:/trusted
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  partner:
+    <<: *probe
+    user: "10003:10003"
+    networks: [private]
+    volumes: ["partner:/partner:ro"]
+    command: ["partner", "allow"]
+
+  reviewer:
+    <<: *probe
+    user: "10004:10004"
+    networks: [private]
+    volumes: ["reviewer:/reviewer:ro"]
+    command: ["reviewer", "prepare"]
+
+  journal-writer:
+    <<: *probe
+    user: "10002:10000"
+    network_mode: none
+    volumes: ["journal:/journal"]
+    command: ["writer"]
+
+networks:
+  private:
+    internal: true
+
+volumes:
+  state:
+  journal:
+  trusted:
+  partner:
+  reviewer:
