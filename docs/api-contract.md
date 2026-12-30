@@ -2,11 +2,11 @@
 
 ## P0 live surface
 
-`GET /api/health` returns HTTP 200 and `{"status":"ok"}` when the process responds. It reports liveness only. All planned transfer and management routes are absent.
+`GET /api/health` returns HTTP 200 and `{"status":"ok"}` when the process responds. It reports liveness only.
 
 ## P1 private upstream
 
-The [intended OpenAPI fixture](../demo/openapi/lending.json) describes `GET /loans/{subject_ref}` on the private lending service. Only the demo scanner credential can read its synthetic responses. See [saved cases](../demo/cases/loans.json) for the deliberate deviations. The public application still exposes only health.
+The [intended OpenAPI fixture](../demo/openapi/lending.json) describes `GET /loans/{subject_ref}` on the private lending service. Only the demo scanner credential can read its synthetic responses. See [saved cases](../demo/cases/loans.json) for the deliberate deviations.
 
 ## P2 baseline scanner
 
@@ -29,13 +29,58 @@ The [approved JSON fixture](../demo/openapi/lending.json) has different byte ide
 
 For future P6 comparisons, require matching exact contract digests, service, operation, case, fixture revision and applicable scanner settings. A version label alone is insufficient. Compare opaque paths only within the same path scope. A new session rotates the key, so a changed opaque identifier cannot establish closure. Treat unmatched scopes for opaque paths, older runs without this metadata and incomplete runs as inconclusive.
 
-**Results** — Clean means the supported comparison completed without discrepancies. Findings means it completed with discrepancies. Incomplete means the comparison could not finish. Invalid case manifests and unapproved origins fail before any request. The public HTTP surface remains limited to health.
+**Results** — Clean means the supported comparison completed without discrepancies. Findings means it completed with discrepancies. Incomplete means the comparison could not finish. Invalid case manifests and unapproved origins fail before any request.
 
 ## P3 finding evidence
 
 Completed scans record the classifier revision. Each finding stores classification, category, heuristic confidence band, evidence code, source, explanation and remediation. The existing numeric confidence column remains empty for these rules. Earlier findings retain their original metadata. Missing observations and mixed array samples receive an unknown assessment.
 
 The classifier runs locally on transient values and labels. It emits fixed descriptions without samples. The [evaluation](evaluation.md) documents uncertainty and errors. Classification is advisory and cannot authorize a transfer.
+
+## P4 control plane
+
+`POST /api/auth/login` accepts a JSON token property containing one provisioned credential. It returns the role, organization, access token and lifetime in seconds. Use the access token in a single Authorization Bearer header. Sessions expire after 15 minutes. `GET /api/auth/me` reports the bound profile. `POST /api/auth/logout` invalidates the current session. Errors contain a code and trace ID. Credentials come from offline provisioning, and the role and organization are resolved from stored identities.
+
+| Role | Operation |
+| --- | --- |
+| Subject | `GET /api/subject/notices` lists eligible partners, fields, purpose and notice version. |
+| Subject | `GET /api/subject/consents` lists own grants and current status. |
+| Subject | `POST /api/subject/consents` grants the selected fields. |
+| Subject | `POST /api/subject/consents/{id}/revoke` records withdrawal once and returns the revoked grant. |
+| Admin | `POST /api/policies/validate` checks a draft without persisting it. |
+| Admin | `POST /api/policies` creates the next draft version. `GET /api/policies` lists the organization's policies. |
+| Admin | `POST /api/policies/{id}/publish` takes `{"expected_version":1}` for the seeded draft `loan-v1`. Only the latest draft may publish. The previous publication becomes retired. |
+| Admin | `GET /api/policies/{id}/versions` returns the history of this scope. |
+| Partner | `POST /api/partners/decision` checks authorization and returns decisions for requested paths. It does not fetch a loan. |
+
+Grant requests use the authenticated subject binding. Supply the following JSON with an expiry in the next 30 days. Active grants must be revoked or expire before a new version can be issued.
+
+```json
+{"partner_id":"partner-01","purpose":"loan_processing","notice_version":"1","scope":[["name"],["loan_status"]],"expires_at":"2030-01-01T12:00:00Z"}
+```
+
+Example policy draft for the permitted loan operation. The fixed consent vocabulary contains name and loan status. Phone, PAN and internal notes can only be explicitly stripped. Unlisted paths default to strip. Duplicate paths, wildcard paths and required fields without an allow or mask rule fail validation.
+
+```json
+{
+  "service_id":"lending","partner_id":"partner-01","operation_id":"getLoan",
+  "method":"GET","route":"/loans/{subject_ref}","purpose":"loan_processing",
+  "fields":[{"path":["name"],"action":"allow"},{"path":["loan_status"],"action":"mask"}],
+  "required":[["name"]],"default_action":"strip"
+}
+```
+
+The partner decision check uses only the credential-bound partner and an explicit server-side subject access record. The optional consent_version and policy_version must match current state if supplied. The seeded draft requires both named fields. Example request for the synthetic subject after publication and grant.
+
+```json
+{
+  "service_id":"lending","subject_ref":"subject-02","operation_id":"getLoan",
+  "method":"GET","route":"/loans/{subject_ref}","purpose":"loan_processing",
+  "paths":[["name"],["loan_status"],["phone"]]
+}
+```
+
+The published seeded policy yields allow, allow and strip. Changing purpose to marketing returns PURPOSE_NOT_PERMITTED. After revocation the same request returns CONSENT_REVOKED with no field decisions. A mask action is a decision instruction for the future gateway. The control plane has no transfer route.
 
 ## Planned sender contract
 

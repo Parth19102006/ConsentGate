@@ -13,3 +13,5 @@ Protect personal values, subject bindings, consent and policy versions, credenti
 | Receiver replay or substitution | Check signature, audience, expiry, replay state and manifest before storage. Quarantine metadata only. |
 
 P1 limits raw service access to loopback and verifies scanner credentials. Tests cover role substitution, missing and duplicate headers, and direct partner access. The [demo guide](../demo/README.md) describes the trusted-host assumption. The remaining transfer and audit controls are future requirements.
+
+P4 uses distinct provisioned random tokens and short-lived sessions. Only SHA-256 digests of high-entropy tokens are stored. The browser holds the bearer token in memory and uses no cookies or browser storage. Requests resolve roles from the server, and duplicate authorization headers are rejected. Grant and revoke events commit in the same transaction as state changes. SQLite serializes writes before version checks. The partner check reads fresh state on the next request. This local control plane requires a trusted host. P5 must verify the deployed boundary and the final release check.

@@ -40,6 +40,41 @@ class Partner(Base):
     purpose: Mapped[str]
 
 
+class Credential(Base):
+    __tablename__ = "credentials"
+    __table_args__ = (
+        CheckConstraint("role IN ('admin', 'subject', 'partner', 'scanner')"),
+        UniqueConstraint("organization_id", "role", "principal"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    digest: Mapped[str] = mapped_column(unique=True)
+    organization_id: Mapped[str]
+    role: Mapped[str]
+    principal: Mapped[str]
+    active: Mapped[bool]
+
+
+class LoginSession(Base):
+    __tablename__ = "login_sessions"
+
+    digest: Mapped[str] = mapped_column(primary_key=True)
+    credential_id: Mapped[str] = mapped_column(ForeignKey("credentials.id"))
+    expires_at: Mapped[datetime]
+
+
+class PartnerAccess(Base):
+    __tablename__ = "partner_access"
+
+    partner_id: Mapped[str] = mapped_column(ForeignKey("partners.id"), primary_key=True)
+    subject_ref: Mapped[str] = mapped_column(
+        ForeignKey("subjects.ref"), primary_key=True
+    )
+    service_id: Mapped[str] = mapped_column(
+        ForeignKey("api_services.id"), primary_key=True
+    )
+
+
 class ConsentGrant(Base):
     __tablename__ = "consent_grants"
     __table_args__ = (
@@ -57,6 +92,19 @@ class ConsentGrant(Base):
     expires_at: Mapped[datetime]
     revoked_at: Mapped[datetime | None]
     version: Mapped[int]
+
+
+class ConsentEvent(Base):
+    __tablename__ = "consent_events"
+    __table_args__ = (
+        UniqueConstraint("grant_id", "action"),
+        CheckConstraint("action IN ('grant', 'revoke')"),
+    )
+
+    id: Mapped[str] = mapped_column(primary_key=True)
+    grant_id: Mapped[str] = mapped_column(ForeignKey("consent_grants.id"))
+    action: Mapped[str]
+    recorded_at: Mapped[datetime]
 
 
 class Policy(Base):

@@ -18,3 +18,5 @@ The receiver will have a separate process, manifest, audit chain and database. I
 | Receiver | Validate sender, purpose, envelope and manifest for its own organization. |
 
 P0 established liveness, a status page and typed contracts. P1 adds sender tables and a [private synthetic demo](../demo/README.md). The raw FastAPI service currently runs in the local runner on a loopback-only socket. The partner probe runs in a separate process. P2 adds the local scanner and redacted baseline storage. The [API contract](api-contract.md) and [threat model](threat-model.md) describe the boundaries.
+
+P3 provides advisory evidence. P4 adds an authenticated subject portal, organization-scoped policy history and a pure decision engine. The partner check resolves grant and policy state from SQLite on each request. The decision code has no dependency on the classifier or AI. The gateway and its post-fetch release check belong to P5.

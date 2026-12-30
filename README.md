@@ -1,6 +1,6 @@
 # ConsentGate
 
-ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a health endpoint, a status page and a private synthetic lending demo. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
+ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a subject portal, a policy API and a private synthetic lending demo. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
 
 ## Local setup
 
@@ -30,6 +30,14 @@ npm run dev
 ```
 
 Open http://127.0.0.1:5173 and check for “API online”. The direct endpoint at http://127.0.0.1:8000/api/health returns `{"status":"ok"}`.
+
+## Set up the consent portal
+
+Run the migration first. From the repository root with the backend environment active, run `python -m demo.control` once against an empty migrated database. Use the same absolute CONSENTGATE_DATABASE path for provisioning, migration and the server. With the default settings, provisioning and the server both use backend/consentgate.sqlite3.
+
+Provision four distinct, randomly generated 32-byte URL-safe tokens in a secret manager. Use the format produced by Python's `secrets.token_urlsafe(32)`. Enter them at the masked prompts or inject the four [environment settings](.env.example) for the provisioning process only. The application stores digests and has no default credentials. The command creates a draft policy and an authorized partner/subject binding with no active grants.
+
+Sign in to the portal with the subject credential. Select both fields for the seeded policy, choose a duration and grant consent. Use the [control-plane contract](docs/api-contract.md) to publish the draft with the admin session and check the decision with the partner session. Revoke in the portal and repeat the decision request. The integration test `python -m pytest -q tests/test_control.py` runs this sequence with fresh synthetic credentials and a temporary database from backend/.
 
 ## Run the synthetic demo
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ConsentPortal } from "./ConsentPortal";
 
 export async function checkHealth(): Promise<boolean> {
   const response = await fetch("/api/health", { signal: AbortSignal.timeout(5000) });
@@ -23,9 +24,14 @@ export function App() {
   }, []);
 
   return (
-    <main className="mx-auto max-w-3xl px-6 py-16 text-slate-900">
-      <h1 className="text-3xl font-semibold tracking-tight">ConsentGate</h1>
-      <p role="status" className="mt-4 text-slate-700">{status}</p>
-    </main>
+    <div className="min-h-screen bg-[#f5f7f5] text-[#16352d]">
+      <header className="border-b border-emerald-950/10 bg-white">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-6 py-5">
+          <h1 className="text-2xl font-bold tracking-tight">ConsentGate</h1>
+          <p role="status" className="text-sm text-slate-700">{status}</p>
+        </div>
+      </header>
+      <ConsentPortal />
+    </div>
   );
 }

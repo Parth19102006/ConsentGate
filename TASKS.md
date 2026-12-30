@@ -33,3 +33,12 @@
 - [x] Evaluate the held-out split and document uncertainty, false positives and false negatives.
 - [x] Mario independently reproduced the [evaluation](docs/evaluation.md) and [checks](README.md).
 - [x] Record independent verification, delegated P3 acceptance and P4-only release.
+
+## P4 review
+
+- [x] Implement subject-bound grants, list, revocation, events and the portal.
+- [x] Implement authenticated policy validation, drafting, publication and history.
+- [x] Verify deterministic decisions and next-request denial after revocation.
+- [x] Exercise role, scope and version boundaries and replay the earlier phases.
+- [ ] Mario independently verifies the [control plane](docs/api-contract.md) and [checks](README.md).
+- [ ] Record acceptance and obtain a separate release before P5.

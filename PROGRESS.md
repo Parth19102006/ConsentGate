@@ -56,4 +56,14 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 - Independent verification matched the archive and file bytes. Pinned installs, pip check, Ruff, strict Pyright, Alembic, 67 tests, the partner denial, P2 baseline and original evaluation passed. The original evaluation includes one corrected held-out error. Mario's 24 separately authored synthetic cases produced 11 TP, 2 FP, 1 FN and 6 TN, with all 4 ambiguous cases unknown. Precision was 84.6%, recall 91.7% and F1 88.0%. A beneficiary name remained unknown and PAN-like and phone-like business references triggered likely_personal. The privacy probe passed.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P4 is authorized. P5–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+## P4 — Consent registry and policy control plane
+
+**AWAITING VERIFICATION** by Mario on feat/p4-consent-policy, based on P3 acceptance 4ce0bcb. The P4 commit on this branch contains the implementation and evidence.
+
+- backend/app/auth.py, registry.py, authorization.py and core/decisions.py implement role-bound sessions, versioned grants and policy history, and deterministic decision checks. backend/app/main.py, contracts.py and models.py integrate the routes and storage. Alembic 0005 adds credentials, sessions, object access and consent events.
+- demo/control.py provisions the four separate identities offline. demo/seed.py supports initializing without an active grant. frontend/src/ConsentPortal.tsx and consent.ts implement the portal with the existing React shell and Vite proxy. The [API contract](docs/api-contract.md), [setup](README.md), .env.example, architecture and threat model document the scope.
+- Clean Windows export passed 114 pytest cases, 7 Vitest cases, pip check, Ruff lint and format (40 files), strict Pyright, Alembic, ESLint, TypeScript and Vite build. The locked frontend install succeeded with registry access after an offline cache miss. P1 replay denied raw partner access, P2 replay preserved 0/3/3/4 findings and two incomplete cases, and P3 evaluation retained 85% precision, recall and F1.
+- Headless Chromium with Playwright exercised mobile sign-in, granting both fields, a partner allow decision, desktop revocation, a next-request CONSENT_REVOKED denial and logout. Browser storage remained empty. The installed Edge browser exited during startup, so the smoke used Playwright's Chromium shell.
+- Tests covered inactive, missing, expired and revoked consent, stale versions, role and organization isolation, wrong partner, purpose and subject, malformed policies, unknown fields, concurrent revocation and hashed credentials. P4 checks authorization without fetching data. The P5 transfer boundary and release recheck remain pending. No hosted CI, push, merge or deployment.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P5–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
