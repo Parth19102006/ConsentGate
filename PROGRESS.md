@@ -27,7 +27,7 @@
 
 ## P2 — OpenAPI discovery and deterministic scanner
 
-**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p2-scanner, based on P1 closeout aabdbff7ef4ad41d0743eec46bdf0d81fe12d601. See the P2 commit on this branch for the exact diff. No push or pull request.
+**VERIFIED** by Mario at 160b73d86279522339245eb111fff93e08728bbc on feat/p2-scanner. Owner acceptance and P3 authorization await Parth's explicit decision. No push or pull request.
 
 - backend/app/scanner/ contains the case registry, JSON limits, OpenAPI reader, path comparator and transactional scanner. backend/app/models.py and Alembic revision 0003 store redacted coverage, reason codes, revisions and stable finding keys. demo/scan.py runs the saved baseline against the private service using the shared demo runner.
 - The [baseline fixture](demo/fixtures/baseline.json) records one clean case, three cases with findings and two incomplete cases. Two live replays produced identical sets of ten finding keys across 12 run records and 20 finding rows. All three planted scalar leaks and the nested and array paths were observed.
@@ -40,7 +40,9 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 - OpenAPI 3.0.3 now rejects `type: null` before network access. All six cases are incomplete for the unsupported optional field. Valid 3.0 nullable and 3.1 null semantics remain covered.
 - Session-scoped HMAC labels preserve distinct unknown siblings at root, nested and array paths. Two equivalent replays retain the same finding keys and coverage. The scanner stores the exact document digest and public scope ID with completed coverage. A different key scope makes opaque paths incomparable.
-- Updated backend/app/scanner/{openapi,comparator,service}.py, backend/tests/test_scanner.py and the API contract. Regression checks detected no raw markers or credentials in SQLite or logs. The corrected build awaits Mario's independent review.
+- Updated backend/app/scanner/{openapi,comparator,service}.py, backend/tests/test_scanner.py and the API contract. Regression checks detected no raw markers or credentials in SQLite or logs.
 - A clean staged export passed 28/28 pytest cases, pip check, Ruff lint and format, strict Pyright, Alembic upgrade, the P1 replay and two P2 baseline replays. The exact contract digest distinguishes LF and CRLF exports. The roadmap remains unchanged.
+- Mario verified the corrected Git archive against the exact commit and file bytes. Pinned installation, pip check, Ruff lint and format (27 files), strict Pyright, Alembic and all 28 tests passed. The P1 partner probe returned HTTP 403. Both P2 replays matched the 0/3/3/4 baseline with malformed JSON and HTTP 503 incomplete.
+- Independent reproductions confirmed six incomplete cases without HTTP access for the invalid optional null type. Unknown sibling keys produced 2/3/4 root, nested and array findings. Labels remained stable within a scope and rotated across scopes. No raw key markers appeared. Both correction items are closed. Production isolation remains a P5 gate.
 
 The [roadmap](ROADMAP.md) defines all phase gates. P3–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.

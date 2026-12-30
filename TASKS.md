@@ -22,5 +22,7 @@
 - [x] Compare normalized paths and types, persist redacted findings and verify the baseline across replays.
 - [x] Test unsupported contracts, malformed data, timeout handling and P1 migration compatibility.
 - [x] Correct the 3.0.3 null-type handling and unknown sibling path collisions found in independent review. Verify replay, privacy and exact contract identity.
-- [ ] Mario independently reproduces the [baseline](demo/README.md) and [checks](README.md) on feat/p2-scanner.
-- [ ] Record verification and owner acceptance. Obtain separate authorization before P3.
+- [x] Mario independently reproduced the [baseline](demo/README.md) and [checks](README.md) at 160b73d86279522339245eb111fff93e08728bbc.
+- [x] Record independent verification and close both P2 correction items in [progress](PROGRESS.md).
+- [ ] Record Parth's explicit P2 acceptance.
+- [ ] Obtain Parth's explicit authorization before P3.
