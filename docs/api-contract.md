@@ -14,7 +14,20 @@ The [scanner](../backend/app/scanner/service.py) runs locally against a staging-
 
 The [OpenAPI reader](../backend/app/scanner/openapi.py) supports a local JSON document in the 3.0.3 or 3.1.0 subset, the fixed getLoan route and JSON success schema, bounded local component references, object and array schemas, scalar types, nullable values and allOf. Each allOf member applies independently. Unsupported keywords, external references, cycles and unsupported media produce incomplete runs. The reader limits schema expansion to 256 nodes and 16 levels.
 
-The comparator reports missing required fields, extra paths in closed objects and type mismatches. Absent optional fields and additional fields allowed by an open schema are valid. Arrays use null segments. Keys outside the approved metadata vocabulary collapse to `[redacted]` before storage. No response values or credentials are stored. Each run stores expected and observed paths and types when comparison completes. The stable finding key identifies the case, path, discrepancy and types across replays. The row ID also incorporates the run ID.
+OpenAPI 3.0.3 accepts `nullable: true` on a declared type. A standalone `type: null` is unsupported in that dialect, even on an absent optional field. OpenAPI 3.1.0 accepts the null type and a two-type union containing null.
+
+The comparator reports missing required fields, extra paths in closed objects and type mismatches. Absent optional fields and additional fields allowed by an open schema are valid. Arrays use null segments. For each unapproved name, the scanner creates an opaque `[redacted:…]` segment using HMAC-SHA-256 over the normalized parent path and the literal key. This preserves distinct siblings. Repeated array elements with the same path and type count once. The random key stays in memory for the database session and is independent of the scanner credential. The database stores neither that key nor raw unknown names, response values or credentials.
+
+Completed coverage stores expected and observed paths and types, `spec_sha256` for the exact OpenAPI document bytes, and `path_scope` for the key lifetime. The finding key identifies the case, path, discrepancy and types. The row ID also incorporates the run ID.
+
+The [approved JSON fixture](../demo/openapi/lending.json) has different byte identities depending on line endings. Use the same bytes for both runs.
+
+| File representation | SHA-256 |
+| --- | --- |
+| Git blob with LF | `1b3d611d3143eab2b36f227d795fa75820bd6561fc2054837576a3ac6af57327` |
+| Windows checkout with CRLF | `7ce9896bce12ab49fa177699214aaaffede21c3bfff79bfe5ae14992116a5e018` |
+
+For future P6 comparisons, require matching exact contract digests, service, operation, case, fixture revision and applicable scanner settings. A version label alone is insufficient. Compare opaque paths only within the same path scope. A new session rotates the key, so a changed opaque identifier cannot establish closure. Treat unmatched scopes for opaque paths, older runs without this metadata and incomplete runs as inconclusive.
 
 **Results** — Clean means the supported comparison completed without discrepancies. Findings means it completed with discrepancies. Incomplete means the comparison could not finish. Invalid case manifests and unapproved origins fail before any request. The public HTTP surface remains limited to health.
 

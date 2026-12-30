@@ -1,7 +1,11 @@
 """Compare normalized paths without retaining scalar values or unapproved keys."""
 
+import hmac
+import json
 from dataclasses import dataclass, field
+from secrets import token_bytes
 from typing import Literal
+from uuid import uuid4
 
 from ..contracts import FieldPath
 from .json_data import InvalidData, array, mapping
@@ -25,8 +29,21 @@ SAFE_KEYS = frozenset(
 )
 
 
-def child(path: FieldPath, key: str) -> FieldPath:
-    return (*path, key if key in SAFE_KEYS else "[redacted]")
+class PathRedactor:
+    """A private key for a comparison scope, independent of HTTP credentials."""
+
+    def __init__(self) -> None:
+        self._key = token_bytes(32)
+        self.scope_id = str(uuid4())
+
+    def child(self, path: FieldPath, key: str) -> FieldPath:
+        if key in SAFE_KEYS:
+            return (*path, key)
+        # The normalized parent separates equal names in different branches.
+        # JSON framing preserves literal punctuation and array segments.
+        message = json.dumps([path, key], ensure_ascii=True).encode("ascii")
+        digest = hmac.digest(self._key, message, "sha256").hex()
+        return (*path, f"[redacted:{digest}]")
 
 
 def kind(value: object) -> str:
@@ -64,7 +81,10 @@ class Comparison:
     findings: set[Difference] = field(default_factory=set[Difference])
 
 
-def compare(schema: Schema, value: object) -> Comparison:
+def compare(
+    schema: Schema, value: object, *, redactor: PathRedactor | None = None
+) -> Comparison:
+    child = (redactor or PathRedactor()).child
     result = Comparison()
     budget = 4096
 

@@ -80,6 +80,8 @@ def compile_schema(doc: dict[str, object], root: object) -> Schema:
             nullable = True
         if not isinstance(kind, str):
             raise Unsupported("Missing or unsupported type")
+        if kind == "null" and doc["openapi"] == "3.0.3":
+            raise Unsupported("OpenAPI 3.0 uses nullable on a declared type")
         common = {"type", "nullable"}
         if kind in SCALARS:
             keys(data, common)

@@ -1,11 +1,12 @@
 import asyncio
 import json
+from hashlib import sha256
 from typing import Any
 
 import httpx
 import pytest
 from backend.app.models import ApiService, Finding, ScanRun
-from backend.app.scanner.comparator import Difference, compare
+from backend.app.scanner.comparator import Difference, PathRedactor, compare
 from backend.app.scanner.openapi import ROUTE, parse_spec
 from backend.app.scanner.service import MAX_BYTES, Result, scan
 from demo.identities import Identities
@@ -74,12 +75,53 @@ def test_live_baseline_replay() -> None:
                         assert run.coverage is not None
                         assert run.coverage["expected"]
                         assert run.coverage["observed"]
+                        assert run.coverage["spec_sha256"] == sha256(SPEC).hexdigest()
                 assert len(keys) == 10
                 if attempt:
                     assert keys == previous
                 previous = keys
             assert len(db.scalars(select(ScanRun)).all()) == 12
             assert len(db.scalars(select(Finding)).all()) == 20
+
+
+def test_openapi_null_dialects() -> None:
+    nullable = with_schema({"type": "string", "nullable": True})
+    rule = parse_spec(nullable.replace(b"3.1.0", b"3.0.3"), "1.0.0").schema
+    assert not compare(rule, None).findings
+    assert not compare(rule, "example").findings
+    assert compare(rule, 1).findings
+    null_only = parse_spec(with_schema({"type": "null"}), "1.0.0").schema
+    assert not compare(null_only, None).findings
+    assert compare(null_only, "example").findings
+    union = parse_spec(with_schema({"type": ["string", "null"]}), "1.0.0").schema
+    assert not compare(union, None).findings
+    assert not compare(union, "example").findings
+    assert compare(union, 1).findings
+
+
+def test_unsupported_optional_null_stops_before_network(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    document = json.loads(SPEC)
+    document["openapi"] = "3.0.3"
+    operation = document["paths"][ROUTE]["get"]
+    schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    schema["properties"]["unsupported_null"] = {"type": "null"}
+
+    def unexpected(*args: object, **kwargs: object) -> None:
+        pytest.fail("Unexpected network access")
+
+    monkeypatch.setattr(httpx, "AsyncClient", unexpected)
+    ids = Identities()
+    with demo_database(ids, ORIGIN) as db:
+        results = execute(db, ids.scanner, spec=json.dumps(document).encode())
+        assert len(results) == 6
+        assert all(
+            result.status == "incomplete" and result.reason == "unsupported_spec"
+            for result in results
+        )
+        assert not db.scalars(select(Finding)).all()
+        assert all(run.coverage is None for run in db.scalars(select(ScanRun)))
 
 
 def test_optional_required_and_types() -> None:
@@ -332,7 +374,8 @@ def test_redacted_coverage_and_json_limits(monkeypatch: pytest.MonkeyPatch) -> N
         assert results[0].status == "findings"
         assert all(result.status == "incomplete" for result in results[1:])
         finding = db.scalars(select(Finding)).one()
-        assert finding.path == ["[redacted]"]
+        assert len(finding.path) == 1
+        assert finding.path[0] is not None and finding.path[0].startswith("[redacted:")
         for run in db.scalars(select(ScanRun)):
             assert marker not in json.dumps(run.coverage)
             assert ids.scanner not in json.dumps(run.coverage)
@@ -341,3 +384,69 @@ def test_redacted_coverage_and_json_limits(monkeypatch: pytest.MonkeyPatch) -> N
             stored = db.connection().exec_driver_sql(f"SELECT * FROM {table}").all()
             assert marker not in str(stored)
             assert ids.scanner not in str(stored)
+
+
+def test_unknown_paths_are_distinct_and_stable_within_scope(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    ids = Identities()
+    original = httpx.AsyncClient
+    first, second = "unknown_key_A", "unknown_key_B"
+    value = "private-marker-value"
+    siblings = {first: value, second: value}
+    summary = {"name": value, "loan_status": "pending"}
+    payloads = [
+        {**summary, **siblings},
+        {**summary, "customer": siblings},
+        {**summary, "accounts": [siblings, {second: value, first: value}]},
+    ]
+    rule = parse_spec(SPEC, "1.0.0").schema
+    redactor = PathRedactor()
+    assert (
+        compare(rule, payloads[0], redactor=redactor).findings
+        != compare(rule, payloads[0], redactor=PathRedactor()).findings
+    )
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        index = int(request.url.path[-1]) - 1
+        data = payloads[index] if index < len(payloads) else summary
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/json"},
+            stream=httpx.ByteStream(json.dumps(data).encode()),
+        )
+
+    def client(**kwargs: Any) -> httpx.AsyncClient:
+        return original(transport=httpx.MockTransport(handler), **kwargs)
+
+    monkeypatch.setattr(httpx, "AsyncClient", client)
+    with demo_database(ids, ORIGIN) as db:
+        for spec in (SPEC, SPEC, SPEC + b"\n"):
+            results = execute(db, ids.scanner, spec=spec)
+            assert [result.finding_count for result in results[:3]] == [2, 3, 4]
+            assert all(row.status == "findings" for row in results[:3])
+        for case_id, parent in (
+            ("clean", ()),
+            ("leaky", ("customer",)),
+            ("nested", ("accounts", None)),
+        ):
+            runs = db.scalars(select(ScanRun).where(ScanRun.case_id == case_id)).all()
+            assert len(runs) == 3
+            keys: list[set[str | None]] = []
+            for run, spec in zip(runs, (SPEC, SPEC, SPEC + b"\n"), strict=True):
+                assert run.coverage is not None
+                assert run.coverage["spec_sha256"] == sha256(spec).hexdigest()
+                rows = db.scalars(select(Finding).where(Finding.run_id == run.id)).all()
+                leaves = [row for row in rows if len(row.path) == len(parent) + 1]
+                assert len(leaves) == 2
+                assert all(tuple(row.path[:-1]) == parent for row in leaves)
+                assert len({tuple(row.path) for row in leaves}) == 2
+                keys.append({row.finding_key for row in leaves})
+            assert keys[0] == keys[1]
+            assert runs[0].coverage == runs[1].coverage
+            assert runs[0].coverage != runs[2].coverage
+        for table in ("scan_runs", "findings"):
+            stored = db.connection().exec_driver_sql(f"SELECT * FROM {table}").all()
+            for marker in (first, second, value, ids.scanner):
+                assert marker not in str(stored)
+                assert marker not in caplog.text

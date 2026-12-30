@@ -4,6 +4,7 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass
+from hashlib import sha256
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 import httpx
@@ -13,7 +14,7 @@ from sqlalchemy.orm import Session
 from ..contracts import FieldPath
 from ..models import ApiService, Finding, ScanRun
 from .cases import Case, Cases
-from .comparator import Comparison, Difference, compare
+from .comparator import Comparison, Difference, PathRedactor, compare
 from .json_data import InvalidData, decode
 from .openapi import ROUTE, Operation, Unsupported, parse_spec
 
@@ -44,7 +45,7 @@ def approved_origin(db: Session, origin: str) -> ApiService:
 
 
 async def collect(
-    client: httpx.AsyncClient, case: Case, operation: Operation
+    client: httpx.AsyncClient, case: Case, operation: Operation, redactor: PathRedactor
 ) -> tuple[Comparison | None, str | None]:
     path = ROUTE.replace("{subject_ref}", case.subject_ref)
     try:
@@ -73,7 +74,7 @@ async def collect(
         value = decode(bytes(body), MAX_BYTES)
         if case.expected_schema != "loan_summary":
             return None, "unexpected_fixture"
-        return compare(operation.schema, value), None
+        return compare(operation.schema, value, redactor=redactor), None
     except TimeoutError, httpx.TimeoutException:
         return None, "timeout"
     except httpx.HTTPError, httpx.InvalidURL:
@@ -111,6 +112,7 @@ def persist(
     case: Case,
     comparison: Comparison | None,
     reason: str | None,
+    identity: dict[str, str] | None = None,
 ) -> Result:
     status = (
         "incomplete"
@@ -129,6 +131,7 @@ def persist(
         coverage=None
         if comparison is None
         else {
+            **(identity or {}),
             "expected": coverage(comparison.expected),
             "observed": coverage(comparison.observed),
         },
@@ -180,6 +183,18 @@ async def scan(
             for case in manifest.cases
         ]
 
+    # Scope the secret to the caller's in-memory session. Only its public
+    # scope identifier and the exact contract digest are written to SQLite.
+    redactor = db.info.get("path_redactor")
+    if redactor is None:
+        redactor = PathRedactor()
+        db.info["path_redactor"] = redactor
+    if not isinstance(redactor, PathRedactor):
+        raise TypeError("Invalid path redactor")
+    identity = {
+        "spec_sha256": sha256(spec).hexdigest(),
+        "path_scope": redactor.scope_id,
+    }
     results: list[Result] = []
     async with httpx.AsyncClient(
         base_url=origin,
@@ -192,6 +207,8 @@ async def scan(
         trust_env=False,
     ) as client:
         for case in manifest.cases:
-            comparison, reason = await collect(client, case, operation)
-            results.append(persist(db, service, manifest, case, comparison, reason))
+            comparison, reason = await collect(client, case, operation, redactor)
+            results.append(
+                persist(db, service, manifest, case, comparison, reason, identity)
+            )
     return results

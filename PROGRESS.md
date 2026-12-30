@@ -32,6 +32,15 @@
 - backend/app/scanner/ contains the case registry, JSON limits, OpenAPI reader, path comparator and transactional scanner. backend/app/models.py and Alembic revision 0003 store redacted coverage, reason codes, revisions and stable finding keys. demo/scan.py runs the saved baseline against the private service using the shared demo runner.
 - The [baseline fixture](demo/fixtures/baseline.json) records one clean case, three cases with findings and two incomplete cases. Two live replays produced identical sets of ten finding keys across 12 run records and 20 finding rows. All three planted scalar leaks and the nested and array paths were observed.
 - Windows, Python 3.14.3. Clean staged export passed pip check, Ruff lint and format (27 files), strict Pyright and 25/25 pytest cases. The scanner and P1 runner passed standalone. The migration preserved existing P1 rows. Tests covered absent optional fields, missing required fields, wrong types, open schemas, bounded references, invalid manifests, unsupported operations, malformed data, redirects, deadlines, privacy and storage.
-- The [API contract](docs/api-contract.md) documents the bounded JSON subset. Unknown keys outside the approved vocabulary share a redacted label. Incomplete cases never report clean. No new public routes. Hosted CI remains unrun.
+- The [API contract](docs/api-contract.md) documents the bounded JSON subset. Incomplete cases never report clean. No new public routes. Hosted CI remains unrun.
+
+### P2 correction review
+
+Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed the original checks. Two additional cases required corrections before acceptance.
+
+- OpenAPI 3.0.3 now rejects `type: null` before network access. All six cases are incomplete for the unsupported optional field. Valid 3.0 nullable and 3.1 null semantics remain covered.
+- Session-scoped HMAC labels preserve distinct unknown siblings at root, nested and array paths. Two equivalent replays retain the same finding keys and coverage. The scanner stores the exact document digest and public scope ID with completed coverage. A different key scope makes opaque paths incomparable.
+- Updated backend/app/scanner/{openapi,comparator,service}.py, backend/tests/test_scanner.py and the API contract. Regression checks detected no raw markers or credentials in SQLite or logs. The corrected build awaits Mario's independent review.
+- A clean staged export passed 28/28 pytest cases, pip check, Ruff lint and format, strict Pyright, Alembic upgrade, the P1 replay and two P2 baseline replays. The exact contract digest distinguishes LF and CRLF exports. The roadmap remains unchanged.
 
 The [roadmap](ROADMAP.md) defines all phase gates. P3–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
