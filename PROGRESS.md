@@ -47,11 +47,13 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 ## P3 — PII classification and evidence
 
-**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p3-classification at 7f7aa20c1a02595e1a3426cf34e15f1e883a883e. The classifier was implemented independently from the approved requirements.
+**ACCEPTED** by Mario under Parth's standing delegation. Mario verified HEAD 9d2af9b6b694910bdfbde15a3fd473a342b1b5c4 on feat/p3-classification, including implementation 7f7aa20c1a02595e1a3426cf34e15f1e883a883e. The classifier was implemented independently from the approved requirements. Mario authorized P4 only.
 
 - backend/app/core/classification.py supplies local field rules and fixed explanations. The scanner aggregates mixed observations and stores sanitized evidence alongside the existing P2 identities. Alembic revision 0004 adds nullable fields for classification, band and evidence. No predecessor code or AI was used.
 - demo/fixtures/classification/ holds 72 synthetic examples. demo/evaluate.py reports metrics for the 36 held-out cases. [Evaluation](docs/evaluation.md) includes the exact build, fixture fingerprints, limitations and errors by category. Precision, recall and F1 were each 85% on 30 unambiguous examples. Six ambiguous cases remained unknown.
 - Clean Windows export passed all 67 backend tests, pip check, Ruff lint and format (32 files), strict Pyright, Alembic upgrade, the P1 partner probe, P2 replay and evaluation. The scanner retained its 0/3/3/4 baseline with malformed JSON and HTTP 503 incomplete. Tests verified absence of sensitive markers in logs and storage.
 - Updated README.md, docs/api-contract.md, docs/evaluation.md, PROGRESS.md and TASKS.md for review. No push, pull request or hosted CI run.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P4–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+- Independent verification matched the archive and file bytes. Pinned installs, pip check, Ruff, strict Pyright, Alembic, 67 tests, the partner denial, P2 baseline and original evaluation passed. The original evaluation includes one corrected held-out error. Mario's 24 separately authored synthetic cases produced 11 TP, 2 FP, 1 FN and 6 TN, with all 4 ambiguous cases unknown. Precision was 84.6%, recall 91.7% and F1 88.0%. A beneficiary name remained unknown and PAN-like and phone-like business references triggered likely_personal. The privacy probe passed.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P4 is authorized. P5–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

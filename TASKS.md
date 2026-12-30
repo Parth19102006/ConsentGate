@@ -31,5 +31,5 @@
 - [x] Implement independent classification with four dispositions and heuristic bands.
 - [x] Integrate sanitized finding evidence and verify P2 identity, storage privacy and mixed-sample behavior.
 - [x] Evaluate the held-out split and document uncertainty, false positives and false negatives.
-- [ ] Mario independently reproduces the [evaluation](docs/evaluation.md) and [checks](README.md).
-- [ ] Record verification and obtain a separate release before P4.
+- [x] Mario independently reproduced the [evaluation](docs/evaluation.md) and [checks](README.md).
+- [x] Record independent verification, delegated P3 acceptance and P4-only release.
