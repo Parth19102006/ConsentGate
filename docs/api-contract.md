@@ -4,6 +4,10 @@
 
 `GET /api/health` returns HTTP 200 and `{"status":"ok"}` when the process responds. It reports liveness only. All planned transfer and management routes are absent.
 
+## P1 private upstream
+
+The [intended OpenAPI fixture](../demo/openapi/lending.json) describes `GET /loans/{subject_ref}` on the private lending service. Only the demo scanner credential can read its synthetic responses. See [saved cases](../demo/cases/loans.json) for the deliberate deviations. The public application still exposes only health.
+
 ## Planned sender contract
 
 The [roadmap](../ROADMAP.md) section 4 lists the planned routes for identity, services, scans, policies, consent, transfers, audit and proof. Keep organization and subject boundaries on every read and write. Use typed errors with a trace ID and stable reason code. Never include raw payloads, exception strings or credentials.

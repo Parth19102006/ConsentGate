@@ -1,0 +1,34 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "Synthetic lending API", "version": "1.0.0"},
+  "paths": {
+    "/loans/{subject_ref}": {
+      "get": {
+        "operationId": "getLoan",
+        "security": [{"staging": []}],
+        "parameters": [
+          {"name": "subject_ref", "in": "path", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {
+            "description": "Loan summary",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["name", "loan_status"],
+                  "properties": {"name": {"type": "string"}, "loan_status": {"type": "string"}}
+                }
+              }
+            }
+          },
+          "403": {"description": "Access denied"},
+          "404": {"description": "Unknown subject"},
+          "503": {"description": "Service unavailable"}
+        }
+      }
+    }
+  },
+  "components": {"securitySchemes": {"staging": {"type": "http", "scheme": "bearer"}}}
+}

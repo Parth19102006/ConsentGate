@@ -17,4 +17,4 @@ The receiver will have a separate process, manifest, audit chain and database. I
 | Gateway | Read the configured upstream and commit a decision before releasing a projection. |
 | Receiver | Validate sender, purpose, envelope and manifest for its own organization. |
 
-P0 implements only process liveness, a status page, typed contracts and database revision tracking. The baseline creates no domain tables. The [API contract](api-contract.md) and [threat model](threat-model.md) define future behavior.
+P0 established liveness, a status page and typed contracts. P1 adds sender tables and a [private synthetic demo](../demo/README.md). The raw FastAPI service currently runs in the local runner on a loopback-only socket. The partner probe runs in a separate process. The [API contract](api-contract.md) and [threat model](threat-model.md) define future behavior.

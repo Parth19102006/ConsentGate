@@ -1,6 +1,6 @@
 # ConsentGate
 
-ConsentGate checks which fields an API can release to a partner for a specific purpose. The P0 foundation exposes a health endpoint and a status page. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
+ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a health endpoint, a status page and a private synthetic lending demo. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
 
 ## Local setup
 
@@ -31,14 +31,18 @@ npm run dev
 
 Open http://127.0.0.1:5173 and check for “API online”. The direct endpoint at http://127.0.0.1:8000/api/health returns `{"status":"ok"}`.
 
-## Verify P0
+## Run the synthetic demo
+
+From the repository root with the backend environment active, run `python -m demo.runner`. See the [demo guide](demo/README.md) for the six saved cases and access boundaries. The runner creates its own temporary database.
+
+## Verify the build
 
 From backend/ in the activated environment, run the following checks.
 
 ```sh
 python -m pip check
-python -m ruff check .
-python -m ruff format --check .
+python -m ruff check . ../demo
+python -m ruff format --check . ../demo
 python -m pyright
 python -m pytest -q
 ```
@@ -51,4 +55,4 @@ npm test
 npm run build
 ```
 
-The P0 exit gate requires reproducible health and test checks from a fresh checkout, a secret-free diff and documented reuse decisions. See [review tasks](TASKS.md) for outstanding recovery work.
+See [review tasks](TASKS.md) for the current phase gate.

@@ -1,0 +1,14 @@
+{
+  "fixture_revision": "1.0.0",
+  "operation_id": "getLoan",
+  "partner_id": "partner-01",
+  "purpose": "loan_processing",
+  "cases": [
+    {"id": "clean", "subject_ref": "subject-01", "expected_status": 200, "expected_schema": "loan_summary"},
+    {"id": "leaky", "subject_ref": "subject-02", "expected_status": 200, "expected_schema": "loan_summary"},
+    {"id": "nested", "subject_ref": "subject-03", "expected_status": 200, "expected_schema": "loan_summary"},
+    {"id": "array", "subject_ref": "subject-04", "expected_status": 200, "expected_schema": "loan_summary"},
+    {"id": "malformed", "subject_ref": "subject-05", "expected_status": 200, "expected_schema": "invalid_json"},
+    {"id": "error", "subject_ref": "subject-06", "expected_status": 503, "expected_schema": "unavailable"}
+  ]
+}

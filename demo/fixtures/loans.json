@@ -1,0 +1,6 @@
+{
+  "subject-01": {"name": "Demo Applicant A", "loan_status": "pending"},
+  "subject-02": {"name": "Demo Applicant B", "loan_status": "pending", "phone": "0000000000", "pan": "ABCDE0000X", "internal_notes": "Synthetic review"},
+  "subject-03": {"name": "Demo Applicant C", "loan_status": "approved", "customer": {"address": {"city": "Example City"}}},
+  "subject-04": {"name": "Demo Applicant D", "loan_status": "pending", "accounts": [{"balance": 50}, {"balance": null}]}
+}

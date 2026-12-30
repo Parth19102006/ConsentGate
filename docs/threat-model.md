@@ -12,4 +12,4 @@ Protect personal values, subject bindings, consent and policy versions, credenti
 | Misleading proof | Compare equivalent successful cases only. Mark incomplete runs inconclusive. |
 | Receiver replay or substitution | Check signature, audience, expiry, replay state and manifest before storage. Quarantine metadata only. |
 
-These are future control requirements. P0 exposes only local health and validates event shape. No personal data should enter the scaffold.
+P1 limits raw service access to loopback and verifies scanner credentials. Tests cover role substitution, missing and duplicate headers, and direct partner access. The [demo guide](../demo/README.md) describes the trusted-host assumption. The remaining transfer and audit controls are future requirements.

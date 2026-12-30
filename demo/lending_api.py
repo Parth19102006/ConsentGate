@@ -1,0 +1,35 @@
+"""Private synthetic upstream. The only authorized caller in P1 is the scanner."""
+
+import json
+from pathlib import Path
+from secrets import compare_digest
+
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+
+DEMO = Path(__file__).resolve().parent
+
+
+def lending_api(scanner_token: str) -> FastAPI:
+    if not scanner_token or not scanner_token.isascii():
+        raise ValueError("A scanner credential is required")
+    expected = f"Bearer {scanner_token}".encode()
+    loans = json.loads((DEMO / "fixtures/loans.json").read_text(encoding="utf-8"))
+    app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+
+    @app.get("/loans/{subject_ref}")
+    def get_loan(subject_ref: str, request: Request) -> Response:
+        headers = [
+            value for key, value in request.headers.raw if key == b"authorization"
+        ]
+        if len(headers) != 1 or not compare_digest(headers[0], expected):
+            return Response(status_code=403)
+        if subject_ref == "subject-05":
+            return Response(b'{"loan_status":', media_type="application/json")
+        if subject_ref == "subject-06":
+            return JSONResponse({"error": "unavailable"}, status_code=503)
+        if subject_ref not in loans:
+            return Response(status_code=404)
+        return JSONResponse(loans[subject_ref])
+
+    return app

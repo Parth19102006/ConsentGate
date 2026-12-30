@@ -1,9 +1,10 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", ".."]
 
 [tool.pyright]
-include = ["app", "tests"]
+include = ["app", "tests", "../demo"]
+extraPaths = [".."]
 pythonVersion = "3.14"
 typeCheckingMode = "strict"
 

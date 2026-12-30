@@ -12,4 +12,14 @@
 - The unavailable prototype was intentionally skipped. No migration or prototype tests took place. [Independent implementation decision](THIRD_PARTY.md). Hosted CI remains pending.
 - Branch feat/p0-foundation. See the P0 commit on this branch for the exact diff. No pull request.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P1 is authorized. P2–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
+## P1 — Controlled demo ecosystem and data foundation
+
+**AWAITING VERIFICATION** by Mario. Implementation complete on feat/p1-demo, based on P0 closeout d8e9085ebff9a15f21029ee26828f8351e4c6092. See the P1 commit on this branch for the diff. No push or pull request.
+
+- The [demo](demo/README.md) includes the private FastAPI lending service, separate OpenAPI fixture, saved cases, synthetic records, scoped identities, seed function, partner subprocess and repeatable runner.
+- Backend changes include SQLAlchemy models, SQLite foreign keys, Alembic revision 0002 and updated migration and demo tests. README.md and docs/ describe the local topology and contracts.
+- Two consecutive clean-export runs reproduced all six saved cases. Loan processing passed the partner scope check, marketing was denied, and the subject session resolved subject-02. The partner probe received HTTP 403 with no body.
+- Windows, Python 3.14.3. Backend pytest 14/14 passed, including migration round trips, wrong-role and duplicate credentials, session expiry and database checks. Ruff lint and format and strict Pyright passed. No common credential patterns matched the staged backend and demo files. Hosted CI remains unrun.
+- The raw service uses an ephemeral loopback port and per-run scanner credential on a trusted host. The partner can reach the listener locally but cannot read raw records with partner credentials. P1 establishes scope checks and a draft policy. Transfer enforcement remains future work.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P2–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
