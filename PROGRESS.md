@@ -27,7 +27,7 @@
 
 ## P2 — OpenAPI discovery and deterministic scanner
 
-**VERIFIED** by Mario at 160b73d86279522339245eb111fff93e08728bbc on feat/p2-scanner. Owner acceptance and P3 authorization await Parth's explicit decision. No push or pull request.
+**ACCEPTED** under Parth's delegation to Mario at verified commit 160b73d86279522339245eb111fff93e08728bbc on feat/p2-scanner. The verification record is in 0d4676cf3ea7a85d40a5e74b20d5cc74d2756880. Mario authorized P3 only. No push or pull request.
 
 - backend/app/scanner/ contains the case registry, JSON limits, OpenAPI reader, path comparator and transactional scanner. backend/app/models.py and Alembic revision 0003 store redacted coverage, reason codes, revisions and stable finding keys. demo/scan.py runs the saved baseline against the private service using the shared demo runner.
 - The [baseline fixture](demo/fixtures/baseline.json) records one clean case, three cases with findings and two incomplete cases. Two live replays produced identical sets of ten finding keys across 12 run records and 20 finding rows. All three planted scalar leaks and the nested and array paths were observed.
@@ -45,4 +45,4 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 - Mario verified the corrected Git archive against the exact commit and file bytes. Pinned installation, pip check, Ruff lint and format (27 files), strict Pyright, Alembic and all 28 tests passed. The P1 partner probe returned HTTP 403. Both P2 replays matched the 0/3/3/4 baseline with malformed JSON and HTTP 503 incomplete.
 - Independent reproductions confirmed six incomplete cases without HTTP access for the invalid optional null type. Unknown sibling keys produced 2/3/4 root, nested and array findings. Labels remained stable within a scope and rotated across scopes. No raw key markers appeared. Both correction items are closed. Production isolation remains a P5 gate.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P3–P9 remain pending. Only independent verification and owner approval can advance the status to VERIFIED and ACCEPTED.
+The [roadmap](ROADMAP.md) defines all phase gates. P3 is authorized. P4–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
