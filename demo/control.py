@@ -8,6 +8,7 @@ from uuid import uuid4
 
 from backend.app.auth import digest
 from backend.app.db import database_url, open_database
+from backend.app.gateway.proxy import ORIGIN
 from backend.app.models import ApiService, Credential, PartnerAccess
 from demo.identities import Identities
 from demo.seed import ORGANIZATION, seed
@@ -33,7 +34,7 @@ def provision(db: Session, tokens: dict[str, str]) -> None:
         raise ValueError("Use an empty migrated database")
     hashes = {role: digest(token) for role, token in tokens.items()}
     identities = Identities()
-    seed(db, identities, identities.admin, "http://127.0.0.1:8001", include_grant=False)
+    seed(db, identities, identities.admin, ORIGIN, include_grant=False)
     db.flush()
     db.add(
         PartnerAccess(

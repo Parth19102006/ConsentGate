@@ -5,7 +5,7 @@ import socket
 import subprocess
 import sys
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -19,6 +19,7 @@ from backend.app.scanner.cases import Cases
 from demo.identities import Identities
 from demo.lending_api import DEMO, lending_api
 from demo.seed import seed
+from fastapi import FastAPI
 from sqlalchemy import URL
 from sqlalchemy.orm import Session
 
@@ -28,9 +29,9 @@ ROOT = DEMO.parent
 
 
 @contextmanager
-def private_service(scanner: str) -> Generator[int]:
+def loopback_server(app: FastAPI) -> Generator[int]:
     config = uvicorn.Config(
-        lending_api(scanner),
+        app,
         access_log=False,
         log_level="warning",
         proxy_headers=False,
@@ -53,6 +54,10 @@ def private_service(scanner: str) -> Generator[int]:
             thread.join(timeout=5)
             if thread.is_alive():
                 raise RuntimeError("Lending service shutdown failed")
+
+
+def private_service(scanner: str) -> AbstractContextManager[int]:
+    return loopback_server(lending_api(scanner))
 
 
 def check_cases(port: int, scanner: str, manifest: Cases) -> None:

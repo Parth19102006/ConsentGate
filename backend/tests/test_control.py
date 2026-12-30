@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import Generator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from secrets import token_urlsafe
@@ -110,8 +111,8 @@ def grant_body(**changes: object) -> dict[str, object]:
     return {**GRANT, "expires_at": expiry, **changes}
 
 
-@pytest.fixture
-def api(tmp_path: Path) -> Generator[Api]:
+@contextmanager
+def control_api(tmp_path: Path) -> Generator[Api]:
     url = URL.create("sqlite", database=str(tmp_path / "control.sqlite3"))
     config = Config("alembic.ini")
     config.attributes["database_url"] = url
@@ -127,6 +128,12 @@ def api(tmp_path: Path) -> Generator[Api]:
         yield test_api
     finally:
         engine.dispose()
+
+
+@pytest.fixture
+def api(tmp_path: Path) -> Generator[Api]:
+    with control_api(tmp_path) as client:
+        yield client
 
 
 def test_next_request_after_revocation(api: Api) -> None:

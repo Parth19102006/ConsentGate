@@ -12,6 +12,20 @@ Protect personal values, subject bindings, consent and policy versions, credenti
 | Misleading proof | Compare equivalent successful cases only. Mark incomplete runs inconclusive. |
 | Receiver replay or substitution | Check signature, audience, expiry, replay state and manifest before storage. Quarantine metadata only. |
 
-P1 limits raw service access to loopback and verifies scanner credentials. Tests cover role substitution, missing and duplicate headers, and direct partner access. The [demo guide](../demo/README.md) describes the trusted-host assumption. The remaining transfer and audit controls are future requirements.
+P1 limits raw service access to loopback and verifies scanner credentials. Tests cover role substitution, missing and duplicate headers, and direct partner access. The [demo guide](../demo/README.md) describes the separate P1 and P5 topologies.
 
-P4 uses distinct provisioned random tokens and short-lived sessions. Only SHA-256 digests of high-entropy tokens are stored. The browser holds the bearer token in memory and uses no cookies or browser storage. Requests resolve roles from the server, and duplicate authorization headers are rejected. Grant and revoke events commit in the same transaction as state changes. SQLite serializes writes before version checks. The partner check reads fresh state on the next request. This local control plane requires a trusted host. P5 must verify the deployed boundary and the final release check.
+P4 uses distinct provisioned random tokens and short-lived sessions. Only SHA-256 digests of high-entropy tokens are stored. The browser holds the bearer token in memory and uses no cookies or browser storage. Requests resolve roles from the server, and duplicate authorization headers are rejected. Grant and revoke events commit in the same transaction as state changes. SQLite serializes writes before version checks. The partner check reads fresh state on the next request.
+
+## P5 release ordering
+
+The gateway first authorizes a fixed loan operation in a short read transaction. Only authorized calls contact the private worker. No sender transaction spans the fetch. The gateway then locks the external checkpoint and begins an immediate sender write transaction. It revalidates the session, object access, current grant and published policy, including versions, IDs and scope. A change or failure discards the projection. The audit decision and its redacted metadata commit before the external checkpoint. Only after both commits can the gateway return a successful response.
+
+The sender transaction is the authorization ordering point relative to revocation. A revocation committed before that point denies release. An already committed decision can have bytes in flight when a later withdrawal commits. Audit events describe authorization decisions and cannot establish delivery.
+
+## P5 integrity and failure boundaries
+
+Each organization's chain begins with a 64-zero previous hash. SHA-256 covers sorted compact JSON of the entry excluding its current hash. The verified sequence, previous hashes and final digest must match a separately stored HMAC-authenticated head. Keyed UUIDs map trusted organization, partner, subject, service, policy and grant identifiers. Unknown paths use separate scope-bound HMAC labels. The journal excludes payload values and credentials.
+
+If the sender transaction fails, the pending head update rolls back. A checkpoint failure after the sender commit leaves the stores inconsistent. The request fails closed and further verification and release remain blocked. Preserve both stores for independent reconciliation. Never reinitialize a missing head to make verification pass.
+
+This design detects changes relative to the trusted checkpoint. A privileged actor controlling both stores and the signing secret could replace evidence. Restoring both stores together can also hide rollback. The local demo puts the checkpoint in a separate database and assumes a trusted host. Independent protection of that database, its backups and the secret is a deployment responsibility. Production network and filesystem isolation remain unverified.

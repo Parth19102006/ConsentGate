@@ -130,6 +130,14 @@ class Policy(Base):
     status: Mapped[str]
 
 
+class AuditRecord(Base):
+    __tablename__ = "audit_records"
+
+    organization_id: Mapped[str] = mapped_column(primary_key=True)
+    sequence: Mapped[int] = mapped_column(primary_key=True)
+    body: Mapped[str]
+
+
 class ScanRun(Base):
     __tablename__ = "scan_runs"
     __table_args__ = (CheckConstraint("stage IN ('raw', 'protected')"),)

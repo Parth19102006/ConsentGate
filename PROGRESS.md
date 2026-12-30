@@ -68,4 +68,15 @@ Mario independently replayed de4dec9b74cd2e51548e184c23a0646eea005423 and passed
 
 - Mario verified the archive and pinned installs, all 114 backend and 7 frontend tests, lint, format, type checks, build, migration and P1–P3 replays. An independent Chromium run confirmed mobile grants, anonymous and scanner publication denial, wrong scope and stale version denial, immediate revocation, logout and empty browser storage. The first harness encountered a browser cleanup error. The corrected rerun exited cleanly.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P5 is authorized. P6–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+## P5 — Sender gateway and auditable enforcement
+
+**AWAITING VERIFICATION** by Mario on feat/p5-gateway, based on P4 acceptance 7848561ef68a3db2061469db738b327dfe908c77. Local implementation complete. The independent deployment isolation gate remains open.
+
+- backend/app/gateway/ implements the fixed HTTPX proxy, recursive projection, post-fetch authorization, redacted chain and bounded admin feeds. Alembic 0006 adds the sender journal. The P4 resolver supplies authoritative identities and policy scope. The [API contract](docs/api-contract.md) and [threat model](docs/threat-model.md) specify release ordering and failure behavior.
+- demo/gateway.py configures the local gateway. The [isolation probe](demo/README.md) uses separate partner and raw processes. The raw worker has only anonymous pipes and no listening socket. The live partner probe received only name and loan status, raw route 404, audit read 403 and CONSENT_REVOKED on the next call. Two entries verified.
+- A clean Windows export passed 146/146 pytest cases, Ruff lint and format (52 files), strict Pyright, pip check and Alembic. P1 replay returned partner HTTP 403. P2 reproduced 0/3/3/4 findings with two incomplete cases. P3 reproduced precision, recall and F1 of 85%. No frontend changes or hosted CI run.
+- Tests covered wrong role, subject and purpose, missing consent, stale policy and concurrent withdrawal, logout during fetch, unknown nested fields, explicit masking, response failures, eight concurrent appends, filtering and pagination. Tampering, deletion, reordering, a recomputed tail and a missing or corrupted checkpoint blocked release.
+- The sender commit is the authorization ordering point. A failed sender commit rolls back the head update. A later checkpoint failure denies the response and leaves the chain blocked until independently reconciled. The external checkpoint requires a trusted storage boundary.
+- Docker, WSL and Python Unix sockets were unavailable on this host. The local pipe topology verifies the raw network boundary only. A separate deployment and filesystem isolation review is pending. No push, merge or deployment.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P6–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

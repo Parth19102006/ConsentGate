@@ -20,10 +20,18 @@ Run `python -m demo.scan` from the repository root with the same environment. Th
 
 The clean case has zero findings. The leaky, nested and array cases produce 3, 3 and 4 findings respectively. Counts include container paths and distinct observed types. The two balance values share a path but have different types. Malformed JSON and HTTP 503 produce incomplete runs with no coverage claim.
 
-## Local isolation
+## P1 local isolation
 
 The runner binds an ephemeral IPv4 loopback socket and serves the raw lending app only for the duration of the run. It disables proxy headers and access logs. The service requires exactly one authorization header with the per-run scanner credential before reading any record. The partner subprocess receives only its own credential over stdin. It attempts a direct request with a forged scanner role and must receive HTTP 403 with an empty body.
 
 The admin credential authorizes seeding. The partner credential binds to getLoan and loan_processing. A marketing request fails the scope check. A short-lived subject session resolves only subject-02. The SQLite records contain identity references, a sample grant and a draft policy. No credential is stored in the database.
 
-This local topology assumes a trusted host. Local clients can reach the listener but need scanner authorization to read data. The master process and the raw service share memory. Keep the raw listener private. P1 has no public transfer route.
+This P1 topology assumes a trusted host. Local clients can reach the listener but need scanner authorization to read data. The runner and the raw service share memory. Keep the raw listener private.
+
+## P5 private worker topology
+
+Run `python -m demo.gateway_probe` separately from the P1 and P2 runners. P5 uses a different topology. The gateway alone listens on an ephemeral loopback port. The partner runs in a separate Python process with an isolated import path, a separate working directory, a minimal environment and only its credential on stdin. The HTTPX transport launches the raw FastAPI worker for one request over anonymous pipes. The worker opens no network listener. The fixed origin `http://lending.internal` identifies that transport and requires no DNS lookup.
+
+The partner probe checks that the gateway has no direct raw route (404), the partner cannot read administrative events (403) and the allowed response contains only name and loan status. After revocation, a fresh partner process receives 403 with CONSENT_REVOKED. The admin verifies the two audit entries. No process receives the other roles' credentials from the probe.
+
+This test establishes the local network boundary for the pipe-based topology. The processes share a trusted operating-system account and synthetic source files. It does not establish isolation against a privileged local user or prove container, host or production network controls. A deployment must independently verify the actual network, filesystem and checkpoint permissions.

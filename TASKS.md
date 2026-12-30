@@ -42,3 +42,11 @@
 - [x] Exercise role, scope and version boundaries and replay the earlier phases.
 - [x] Mario independently verified the [control plane](docs/api-contract.md) and [checks](README.md) at 6b4ce560e2033f516be226a1f31cecb66011e11f.
 - [x] Record acceptance and the separate P5 release under Parth's delegation.
+
+## P5 review
+
+- [x] Enforce fixed scope, validate and project the raw response, and recheck consent and policy before release.
+- [x] Persist redacted decisions, verify the chain against a separate checkpoint and expose bounded admin reads.
+- [x] Run the private process probe, in-flight and rollback tests, and P1–P4 regressions.
+- [ ] Mario independently verifies the [gateway probe](demo/README.md), [transfer contract](docs/api-contract.md) and [checks](README.md).
+- [ ] Verify the intended deployment's isolation and checkpoint protection. Record acceptance and obtain a separate release before P6.

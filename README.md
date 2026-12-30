@@ -1,6 +1,6 @@
 # ConsentGate
 
-ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a subject portal, a policy API and a private synthetic lending demo. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
+ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a subject portal, a policy API and a private synthetic lending gateway. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
 
 ## Local setup
 
@@ -38,6 +38,19 @@ Run the migration first. From the repository root with the backend environment a
 Provision four distinct, randomly generated 32-byte URL-safe tokens in a secret manager. Use the format produced by Python's `secrets.token_urlsafe(32)`. Enter them at the masked prompts or inject the four [environment settings](.env.example) for the provisioning process only. The application stores digests and has no default credentials. The command creates a draft policy and an authorized partner/subject binding with no active grants.
 
 Sign in to the portal with the subject credential. Select both fields for the seeded policy, choose a duration and grant consent. Use the [control-plane contract](docs/api-contract.md) to publish the draft with the admin session and check the decision with the partner session. Revoke in the portal and repeat the decision request. The integration test `python -m pytest -q tests/test_control.py` runs this sequence with fresh synthetic credentials and a temporary database from backend/.
+
+## Run the private gateway
+
+From the repository root with the backend environment active, run `python -m demo.gateway_probe`. This end-to-end check uses temporary databases and fresh credentials. It starts a loopback gateway, authorizes a synthetic transfer from a separate partner process, revokes consent and checks the next request and the audit chain. See the [topology and limits](demo/README.md).
+
+To use the gateway with the portal, provision a fresh migrated database as above. In the gateway process only, supply two additional independent random tokens in the same format for CONSENTGATE_UPSTREAM_TOKEN and CONSENTGATE_AUDIT_KEY. Set CONSENTGATE_CHECKPOINT to an absolute file path in an existing trusted directory separate from the sender database. Keep the audit key and checkpoint across restarts. The standard backend entry point runs the control plane. For the gateway, stop that server and use the following commands from the repository root.
+
+```sh
+python -m demo.gateway init
+python -m demo.gateway
+```
+
+Run init once for a fresh demo. Use the [P5 API](docs/api-contract.md) for a partner request and admin verification. The gateway binds to 127.0.0.1:8000 and the existing frontend proxy serves the portal. The default service origin is a private transport identifier. Older control-plane databases configured with an HTTP loopback upstream require a fresh demo database for this topology.
 
 ## Run the synthetic demo
 

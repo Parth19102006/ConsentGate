@@ -80,19 +80,31 @@ The partner decision check uses only the credential-bound partner and an explici
 }
 ```
 
-The published seeded policy yields allow, allow and strip. Changing purpose to marketing returns PURPOSE_NOT_PERMITTED. After revocation the same request returns CONSENT_REVOKED with no field decisions. A mask action is a decision instruction for the future gateway. The control plane has no transfer route.
+The published seeded policy yields allow, allow and strip. Changing purpose to marketing returns PURPOSE_NOT_PERMITTED. After revocation the same request returns CONSENT_REVOKED with no field decisions.
 
-## Planned sender contract
+## P5 sender gateway and audit
 
-The [roadmap](../ROADMAP.md) section 4 lists the planned routes for identity, services, scans, policies, consent, transfers, audit and proof. Keep organization and subject boundaries on every read and write. Use typed errors with a trace ID and stable reason code. Never include raw payloads, exception strings or credentials.
+The [gateway entry point](../demo/gateway.py) adds `GET /gateway/loans/{subject_ref}` for an authenticated partner. The only accepted query parameter is a single optional purpose. Its default is loan_processing. The server resolves the partner and authorized subject from trusted records. It rejects arbitrary route and origin inputs. The upstream client uses its own credential and sends no incoming cookies, identity headers or bearer tokens.
 
-The synthetic staging case uses `GET /gateway/loans/{subject_ref}` with an authenticated partner bound to `loan_processing`. The documented response and permitted projection contain only the two approved fields.
+The gateway accepts only a successful uncompressed JSON object with UTF-8 text. The private transport enforces a three-second deadline and 64 KiB limit. The parser applies the P2 depth, node and key limits and rejects duplicate keys. The projection checks required paths and scalar shape, strips all unknown fields and masks explicit approved fields with a fixed replacement. A successful response includes an X-Transfer-ID header. Errors contain a reason code and trace ID, with 403 for authorization denial, 502 for upstream failure and 503 for unavailable audit evidence.
+
+The gateway rechecks identity, binding, service, grant and policy state after fetching. It commits the decision and audit record under the same SQLite writer lock as consent changes. The partner receives the body only after the independent checkpoint commits. See the [threat model](threat-model.md) for the ordering and partial-failure behavior.
+
+| Admin route | Result |
+| --- | --- |
+| `GET /api/transfers` | Redacted transfer events |
+| `GET /api/audit/events` | Full redacted chain entries including context and hashes |
+| `GET /api/audit/verify` | Verified organization, chain, sequence and current hash |
+
+Poll either event route with `after` set to the last sequence consumed and `limit` from 1 to 100 (default 25). Optional filters are outcome, reason and opaque partner_id. The response includes items and next_after when a further page exists. The demo verifies the entire organization chain before reading a page.
+
+The synthetic staging case uses a partner bound to `loan_processing`. The documented response and permitted projection contain only the two approved fields.
 
 ```json
 {"name":"Demo Applicant","loan_status":"pending"}
 ```
 
-The private upstream fixture will intentionally exceed the contract.
+The private upstream fixture intentionally exceeds the contract.
 
 ```json
 {"name":"Demo Applicant","loan_status":"pending","phone":"0000000000","pan":"ABCDE0000X","internal_notes":"Synthetic review"}

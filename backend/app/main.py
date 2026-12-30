@@ -12,6 +12,8 @@ from starlette.exceptions import HTTPException
 
 from . import auth, authorization, registry
 from .db import database_url, open_database
+from .gateway import feed, service
+from .gateway.service import Gateway
 
 
 class Health(BaseModel):
@@ -26,7 +28,7 @@ def error(status: int, code: str) -> JSONResponse:
     )
 
 
-def create_app(engine: Engine) -> FastAPI:
+def create_app(engine: Engine, gateway: Gateway | None = None) -> FastAPI:
     application = FastAPI(
         title="ConsentGate", docs_url=None, redoc_url=None, openapi_url=None
     )
@@ -34,6 +36,10 @@ def create_app(engine: Engine) -> FastAPI:
     application.include_router(auth.router)
     application.include_router(registry.router)
     application.include_router(authorization.router)
+    if gateway is not None:
+        application.state.gateway = gateway
+        application.include_router(service.router)
+        application.include_router(feed.router)
     application.get("/api/health")(health)
 
     @application.middleware("http")
