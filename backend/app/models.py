@@ -111,5 +111,8 @@ class Finding(Base):
     discrepancy: Mapped[str]
     category: Mapped[str | None]
     confidence: Mapped[float | None]
+    classification: Mapped[str | None]
+    confidence_band: Mapped[str | None]
+    evidence: Mapped[dict[str, str] | None] = mapped_column(JSON)
     evidence_code: Mapped[str | None]
     status: Mapped[str]

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from ..contracts import FieldPath
+from ..core.classification import REVISION, unknown
 from ..models import ApiService, Finding, ScanRun
 from .cases import Case, Cases
 from .comparator import Comparison, Difference, PathRedactor, compare
@@ -125,6 +126,7 @@ def persist(
         stage="raw",
         case_id=case.id,
         status=status,
+        classifier_revision=REVISION if comparison is not None else None,
         reason_code=reason,
         spec_revision=service.spec_revision,
         fixture_revision=manifest.fixture_revision,
@@ -138,9 +140,13 @@ def persist(
     )
     db.add(run)
     db.flush()
-    differences: set[Difference] = comparison.findings if comparison else set()
-    for difference in differences:
+    if comparison is None:
+        return Result(case.id, status, reason, 0)
+    for difference in comparison.findings:
         key = fingerprint(case.id, difference)
+        assessment = comparison.assessments.get(difference.path) or unknown(
+            "missing_value"
+        )
         db.add(
             Finding(
                 id=str(uuid5(NAMESPACE_URL, f"{run.id}:{key}")),
@@ -150,11 +156,20 @@ def persist(
                 observed_type=difference.observed,
                 expected_type=difference.expected,
                 discrepancy=difference.discrepancy,
+                category=assessment.category,
+                classification=assessment.classification,
+                confidence_band=assessment.confidence,
+                evidence_code=assessment.evidence_code,
+                evidence={
+                    "source": assessment.source,
+                    "explanation": assessment.explanation,
+                    "remediation": assessment.remediation,
+                },
                 status="open",
             )
         )
     db.flush()
-    return Result(case.id, status, reason, len(differences))
+    return Result(case.id, status, reason, len(comparison.findings))
 
 
 async def scan(

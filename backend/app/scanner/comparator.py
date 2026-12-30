@@ -8,6 +8,7 @@ from typing import Literal
 from uuid import uuid4
 
 from ..contracts import FieldPath
+from ..core.classification import Assessment, classify, combine
 from .json_data import InvalidData, array, mapping
 from .openapi import Schema
 
@@ -79,6 +80,9 @@ class Comparison:
         default_factory=set[tuple[FieldPath, str]]
     )
     findings: set[Difference] = field(default_factory=set[Difference])
+    assessments: dict[FieldPath, Assessment] = field(
+        default_factory=dict[FieldPath, Assessment]
+    )
 
 
 def compare(
@@ -101,17 +105,23 @@ def compare(
         if rule.items:
             expected(rule.items, (*path, None))
 
-    def observe(data: object, path: FieldPath, extra: bool = False) -> None:
+    def observe(data: object, path: FieldPath, label: str, extra: bool = False) -> None:
         actual = kind(data)
         result.observed.add((path, actual))
         if extra:
             result.findings.add(Difference(path, "extra", actual, None))
+        else:
+            assessment = classify(label, data)
+            previous = result.assessments.get(path)
+            result.assessments[path] = (
+                assessment if previous is None else combine(previous, assessment)
+            )
         if actual == "object":
             for key, sub in mapping(data).items():
-                observe(sub, child(path, key), extra)
+                observe(sub, child(path, key), key, extra)
         elif actual == "array":
             for item in array(data):
-                observe(item, (*path, None), extra)
+                observe(item, (*path, None), label, extra)
 
     def check(rule: Schema, data: object, path: FieldPath) -> None:
         nonlocal budget
@@ -149,11 +159,11 @@ def compare(
         for key, item in obj.items():
             sub = rule.properties.get(key, rule.additional)
             if sub is False:
-                observe(item, child(path, key), extra=True)
+                observe(item, child(path, key), key, extra=True)
             elif isinstance(sub, Schema):
                 check(sub, item, child(path, key))
 
     expected(schema, ())
-    observe(value, ())
+    observe(value, (), "")
     check(schema, value, ())
     return result
