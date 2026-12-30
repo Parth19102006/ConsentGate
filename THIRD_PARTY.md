@@ -8,6 +8,8 @@ The local tree contained no license or attribution notice. At the pinned revisio
 
 Slides 8 and 13 of the Team Free Fall deck describe a consent and purpose prototype. The predecessor's SCOPE.md and README describe batch analysis. Its ProcessingContext references a dataset scan and stores a consent status. Its minimization tests check categories by purpose. No subject-specific grant, withdrawal or transfer gateway was located. The prototype's denial, grant and revocation tests could not run. Request its repository, branch or archive and test instructions from the team. Verify all three behaviors before considering migration.
 
+**Decision, 30 December 2026** — [Mario's independent review](https://chatgpt.com/space/page_bc0cc4cdc1ec819187258449b09b08be) closes recovery as intentionally skipped. The prototype was neither recovered nor tested. Implement independently from the approved requirements. Import no predecessor code, tests, data, artwork or seeded credentials. The file decisions below describe independent work only.
+
 ## File decisions
 
 | Source at pinned revision | Decision and reason |

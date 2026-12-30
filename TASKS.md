@@ -2,10 +2,10 @@
 
 ## P0 review
 
-- [ ] Independently reproduce the clean checkout checks in README.md.
-- [ ] Review the scope, contracts, threat model and predecessor decisions.
-- [ ] Locate the prototype or obtain an owner decision on proceeding independently. If recovered, verify purpose denial, grant and revocation before migration.
-- [ ] Confirm reuse terms before importing any predecessor materials.
-- [ ] Record verification evidence and request owner acceptance.
+- [x] Independently reproduce the clean checkout checks in README.md.
+- [x] Review the scope, contracts, threat model and predecessor decisions.
+- [x] Close recovery as intentionally skipped. Implement independently with no predecessor imports.
+- [x] Record [verification evidence](PROGRESS.md).
+- [ ] Record owner acceptance.
 
-P1 requires separate authorization. See [the roadmap](ROADMAP.md) for its gate.
+Mario authorized P1 only after independent review. See [the roadmap](ROADMAP.md) for its gate.
