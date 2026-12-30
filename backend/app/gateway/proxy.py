@@ -19,8 +19,9 @@ TIMEOUT = 3.0
 class PrivateTransport(httpx.AsyncBaseTransport):
     """Run one raw ASGI request in a child with only private anonymous pipes."""
 
-    def __init__(self, token: str) -> None:
+    def __init__(self, token: str, *, fixture_sha256: str | None = None) -> None:
         self._token = token
+        self.fixture_sha256 = fixture_sha256
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         if (
@@ -36,6 +37,8 @@ class PrivateTransport(httpx.AsyncBaseTransport):
             if name in os.environ
         }
         env["CONSENTGATE_UPSTREAM_TOKEN"] = self._token
+        if self.fixture_sha256 is not None:
+            env["CONSENTGATE_FIXTURE_SHA256"] = self.fixture_sha256
         process = await asyncio.create_subprocess_exec(
             sys.executable,
             "-m",

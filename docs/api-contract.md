@@ -114,6 +114,14 @@ The private upstream fixture intentionally exceeds the contract.
 
 A marketing request must be denied before fetching upstream data. An authorized request must satisfy subject access, current consent and the published policy. Strip unknown fields. Mask only under an explicit approved rule and valid scope. Deny malformed responses, missing required fields and failed mandatory audit writes. Recheck consent and policy after fetching. A request authorized after revocation commits must be denied.
 
+## P6 proof comparison
+
+The [operator runner](../demo/proof.py) uses the existing scanner, partner, consent and policy controls. The [comparison](../backend/app/proof.py) binds each finding key to its baseline run, operation, route, case, partner, subject, purpose, contract revision and exact document digest, fixture revision and digest, classifier revision and reviewed policy version. The private worker checks the pinned synthetic fixture bytes before opening the records. The gateway and both scans share a private path-label scope for this proof only.
+
+The protected observation needs HTTP 200, bounded JSON, a matching transfer ID at the verified audit head and the matching grant and published policy. A concurrent transfer that advances the head before verification can make the observation inconclusive. The proof links the audit sequence and hash and records the consent and policy state at release.
+
+Resolved paths disappeared. Persistent paths remain visible even when the observed type changes. New discrepancies are listed separately. Clean closure requires a baseline with findings, no residual or new discrepancies and an audited strip for each removed path. Missing required fields, invalid shapes, failures, mismatched cases or contracts, absent evidence and incomparable opaque scopes prevent closure. The report covers only the matched authorized case.
+
 ## Paths and events
 
 Use ordered JSON segments. Strings are literal keys and null denotes an array element. For example, `["accounts",null,"balance"]` represents `accounts[].balance`. The literal key `["accounts[].balance"]` remains distinct. A null value in a payload does not alter its path. Limit paths to 32 segments, keys to 128 characters and each event to 512 field decisions. Reject empty keys and control characters. Validate dynamic keys against approved metadata before persistence.

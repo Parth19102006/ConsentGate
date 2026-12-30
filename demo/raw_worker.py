@@ -16,7 +16,10 @@ async def run() -> None:
     path = request["path"]
     if not re.fullmatch(r"/loans/subject-[0-9]{2}", path):
         raise ValueError("Invalid private route")
-    app = lending_api(os.environ["CONSENTGATE_UPSTREAM_TOKEN"])
+    app = lending_api(
+        os.environ["CONSENTGATE_UPSTREAM_TOKEN"],
+        fixture_sha256=os.getenv("CONSENTGATE_FIXTURE_SHA256"),
+    )
     async with httpx.AsyncClient(
         base_url=ORIGIN,
         transport=httpx.ASGITransport(app=app),

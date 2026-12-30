@@ -52,6 +52,10 @@ python -m demo.gateway
 
 Run init once for a fresh demo. Use the [P5 API](docs/api-contract.md) for a partner request and admin verification. The gateway binds to 127.0.0.1:8000 and the existing frontend proxy serves the portal. The default service origin is a private transport identifier. Older control-plane databases configured with an HTTP loopback upstream require a fresh demo database for this topology.
 
+## Run a matched proof
+
+From the repository root with the backend environment active, run `python -m demo.proof`. Review the three proposed strips and the draft. Enter `publish loan-v1:1` to authorize the synthetic admin publication for this run. Any other response ends the review without publishing. The [proof procedure](demo/README.md) explains the two replays and the separate negative controls.
+
 ## Run the synthetic demo
 
 From the repository root with the backend environment active, run `python -m demo.runner` to verify the lending cases and partner isolation. Run `python -m demo.scan` to compare the raw responses with the intended contract. Each command creates a temporary database. See the [demo guide](demo/README.md) for expected results.

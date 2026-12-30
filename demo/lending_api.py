@@ -1,6 +1,7 @@
 """Private synthetic upstream. The only authorized caller in P1 is the scanner."""
 
 import json
+from hashlib import sha256
 from pathlib import Path
 from secrets import compare_digest
 
@@ -10,11 +11,14 @@ from fastapi.responses import JSONResponse
 DEMO = Path(__file__).resolve().parent
 
 
-def lending_api(scanner_token: str) -> FastAPI:
+def lending_api(scanner_token: str, *, fixture_sha256: str | None = None) -> FastAPI:
     if not scanner_token or not scanner_token.isascii():
         raise ValueError("A scanner credential is required")
     expected = f"Bearer {scanner_token}".encode()
-    loans = json.loads((DEMO / "fixtures/loans.json").read_text(encoding="utf-8"))
+    fixture = (DEMO / "fixtures/loans.json").read_bytes()
+    if fixture_sha256 is not None and sha256(fixture).hexdigest() != fixture_sha256:
+        raise ValueError("Fixture revision mismatch")
+    loans = json.loads(fixture)
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
     @app.get("/loans/{subject_ref}")

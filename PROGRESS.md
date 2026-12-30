@@ -91,4 +91,13 @@ Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing 
 - Mario verified the exact archive, 167 tests, pinned installation, lint, formatting, type checks, migration, P1/P2 replays, live gateway and required-path regressions.
 - Mario reported that qa/p5-isolation at e755a6011facc732576b60fce39ad66bc44427a6 added only the test workflow. The [isolation run](https://github.com/Parth19102006/ConsentGate/actions/runs/52743109062) passed job 163241035662, including the partner and journal-writer permission and tamper checks. The [smoke run](https://github.com/Parth19102006/ConsentGate/actions/runs/52743108906) passed both jobs. GitHub job and step outcomes confirmed success. Raw logs were unavailable. The QA branch was kept separate. The result covers the tested Docker topology only.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P6 is authorized. P7–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.
+## P6 — Proof and remediation loop
+
+**AWAITING VERIFICATION** by Mario on feat/p6-proof, based on P5 closeout 7053c6a8e29df0aa1eec36962ff941cbcb701d9c.
+
+- backend/app/proof.py links baseline findings to a reviewed policy and verified transfer evidence. backend/app/scanner/service.py returns the run ID and supports protected observations. backend/app/gateway/proxy.py, demo/raw_worker.py and demo/lending_api.py support exact fixture pinning.
+- demo/proof.py requires explicit version approval before publication. The [procedure](demo/README.md) and [comparison contract](docs/api-contract.md) document the local JSON output, case scope and limits. The runner uses disposable storage.
+- The interactive clean export produced two clean authorized replays of leaky. Both resolved phone, pan and internal_notes via audited strips. No remaining or new findings. Marketing and revoked controls returned their expected denials separately. The final audit sequence was four.
+- All 197 pytest cases passed, including 30 P6 tests in backend/tests/test_proof.py. Ruff lint and format (59 files), strict Pyright, pip check and Alembic passed. The suite covers identity mismatches, opaque scopes, failure states, policy approval and audit binding. No new hosted CI, push, merge or deployment.
+
+The [roadmap](ROADMAP.md) defines all phase gates. P7–P9 remain pending. Each phase requires independent verification and a separate release under Parth's delegation.

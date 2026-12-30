@@ -29,6 +29,7 @@ class Result:
     status: str
     reason: str | None
     finding_count: int
+    run_id: str
 
 
 def approved_origin(db: Session, origin: str) -> ApiService:
@@ -114,6 +115,8 @@ def persist(
     comparison: Comparison | None,
     reason: str | None,
     identity: dict[str, str] | None = None,
+    *,
+    stage: str = "raw",
 ) -> Result:
     status = (
         "incomplete"
@@ -123,7 +126,7 @@ def persist(
     run = ScanRun(
         id=str(uuid4()),
         service_id=service.id,
-        stage="raw",
+        stage=stage,
         case_id=case.id,
         status=status,
         classifier_revision=REVISION if comparison is not None else None,
@@ -141,7 +144,7 @@ def persist(
     db.add(run)
     db.flush()
     if comparison is None:
-        return Result(case.id, status, reason, 0)
+        return Result(case.id, status, reason, 0, run.id)
     for difference in comparison.findings:
         key = fingerprint(case.id, difference)
         assessment = comparison.assessments.get(difference.path) or unknown(
@@ -169,7 +172,7 @@ def persist(
             )
         )
     db.flush()
-    return Result(case.id, status, reason, len(comparison.findings))
+    return Result(case.id, status, reason, len(comparison.findings), run.id)
 
 
 async def scan(

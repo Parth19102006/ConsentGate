@@ -53,3 +53,11 @@
 - [x] Mario independently verified the corrected gateway at 90f7348e443183b87180f4a9112d58ba96690e13.
 - [x] Verify partner and journal-writer filesystem denials in [Docker CI](https://github.com/Parth19102006/ConsentGate/actions/runs/52743109062).
 - [x] Record delegated acceptance for the controlled topology and P6-only release.
+
+## P6 review
+
+- [x] Link findings to the approved case, contract, fixture, policy and audit evidence.
+- [x] Require explicit publication review and verify two authorized replays with separate negative controls.
+- [x] Test residual, new and inconclusive results, including mismatched identities and failed requests.
+- [ ] Mario independently reproduces the [proof](demo/README.md) and [checks](README.md).
+- [ ] Record acceptance and obtain a separate release before P7.

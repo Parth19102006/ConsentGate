@@ -51,3 +51,13 @@ From the repository root on a host with Docker Compose v2 and Linux containers, 
 The [role probes](isolation/roles.py) attempt read and write opens on forbidden files, including the raw source, fixtures, checkpoint and signing key. A successful forbidden open fails the run. The partner checks the raw route and admin endpoints, receives the approved projection and verifies withdrawal. The reviewer verifies both entries and regrants consent. The writer deletes the second entry from the disposable journal. The reviewer and the newly authorized partner must then receive HTTP 503 with AUDIT_UNAVAILABLE. A zero exit status requires every check to pass.
 
 The Windows rehearsal exercised the application sequence with temporary paths and loopback. Actual container permissions remain unverified. The host administrator and container engine are trusted.
+
+Mario subsequently verified the controlled container boundary through the [GitHub Actions isolation job](https://github.com/Parth19102006/ConsentGate/actions/runs/52743109062). The local Windows rehearsal and the Docker check used different environments.
+
+## P6 matched proof
+
+Run `python -m demo.proof` from the repository root after installing the backend dependencies. This command creates a fresh synthetic database, separate checkpoint and temporary credentials. It runs the approved scanner against the private worker for the saved leaky case. It shows the draft and recommended strips before asking for the exact publication approval. Review the scope and enter `publish loan-v1:1` to proceed.
+
+The demo publishes through the authenticated admin route and grants both fields through the subject route. The partner makes two real requests through the loopback gateway. The same baseline links to two distinct protected runs, each with a verified transfer ID. Both should show three resolved paths and no remaining or new discrepancies. Marketing and withdrawal are tested separately. Expect PURPOSE_NOT_PERMITTED and CONSENT_REVOKED and a verified audit sequence of four.
+
+The CLI prints the redacted summaries. Temporary stores are removed on exit. Run IDs, pseudonyms, transfer IDs and timestamps vary. The case and the three resolved paths should agree across replays. These results cover the authorized synthetic scenario only.
