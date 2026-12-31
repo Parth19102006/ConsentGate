@@ -124,3 +124,9 @@ Mario requested corrections at 01da3d283d8428ca317150729a005f8e9d7ce546. The [da
 - The admin-only confirmed reset switches to a fresh synthetic workspace with a separate checkpoint and credentials for the private worker and partner. The launcher permits three resets and retains retired workspaces until shutdown. A new baseline tracks subsequent grants and transfers separately from earlier evidence.
 - The [browser check](frontend/tests/dashboard_browser.py) passed two consecutive sender walkthroughs with reset, stale recovery after a simulated 503, historical proof after revocation, redacted download, and an inconclusive protected scan after withdrawal. The [screenshots](docs/p7/) show the completed walkthrough and mobile layouts. The [API regression](backend/tests/test_dashboard.py) checks reset authorization, previous session invalidation, case restrictions and fresh evidence.
 - Local regression results were 203 pytest and seven Vitest cases passed. Ruff lint and format, strict Pyright, pip check, Alembic, ESLint and TypeScript/Vite build passed. Awaiting Mario's independent P7 review.
+
+### P7 dependency correction
+
+The npm audit of 5745626900f8dca750390586d9b7294ae39261c2 reported 10 moderate findings and one critical finding, including [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7). The [frontend manifest](frontend/package.json) now pins Vite 8.4.6, Vitest 4.1.12, ESLint 10.17.0 and typescript-eslint 8.79.0. npm regenerated the [lockfile](frontend/package-lock.json) with minimatch 11.0.31.
+
+Node 24.15.0 and npm 11.12.1 passed a clean npm ci, full npm audit and npm audit --omit=dev. Both audits reported zero vulnerabilities. Lint, type checking, all seven Vitest cases, the production build and the [two-session Chromium walkthrough](frontend/tests/dashboard_browser.py) passed. P7 awaits independent review.
