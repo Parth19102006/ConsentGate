@@ -2,6 +2,10 @@
 
 ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a subject portal, a policy API and a private synthetic lending gateway. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
 
+## Sender dashboard
+
+For the complete synthetic walkthrough, follow the [dashboard guide](demo/README.md#p7-sender-dashboard) after installing the dependencies below. The dashboard launcher creates its own temporary database and serves the built frontend on loopback.
+
 ## Local setup
 
 Use Python 3.14, Node.js 24 and npm 11. From the repository root, create a virtual environment and activate it. On Windows use `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.

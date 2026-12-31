@@ -49,7 +49,7 @@ function ConsentForm({ notice, busy, submit }: {
   );
 }
 
-export function ConsentPortal() {
+export function ConsentPortal({ onChange }: { onChange?: () => void }) {
   const [session, setSession] = useState("");
   const [notices, setNotices] = useState<Notice[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
@@ -106,9 +106,9 @@ export function ConsentPortal() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10 sm:py-16">
+    <section className={onChange ? "portal" : "mx-auto max-w-5xl px-6 py-10 sm:py-16"} aria-label="Consent portal">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-3xl font-semibold tracking-tight">Consent portal</h2>
+        {!onChange && <h2 className="text-3xl font-semibold tracking-tight">Consent portal</h2>}
         {session && <button disabled={busy} className={secondary} onClick={() => {
           clear();
           void perform(() => signOut(session));
@@ -135,6 +135,7 @@ export function ConsentPortal() {
                   const grant = await grantConsent(session, notice, fields, hours);
                   setGrants(current => [grant, ...current]);
                   setMessage("Consent granted.");
+                  onChange?.();
                 });
               }} />)}
           </section>
@@ -159,6 +160,7 @@ export function ConsentPortal() {
                     const revoked = await revokeConsent(session, grant.id);
                     setGrants(current => current.map(row => row.id === revoked.id ? revoked : row));
                     setMessage("Consent revoked.");
+                    onChange?.();
                   })
                 }>Revoke consent</button>}
               </article>
@@ -166,6 +168,6 @@ export function ConsentPortal() {
           </section>
         </div>
       )}
-    </main>
+    </section>
   );
 }

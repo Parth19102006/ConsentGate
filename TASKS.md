@@ -61,5 +61,12 @@
 - [x] Test residual, new and inconclusive results, including mismatched identities and failed requests.
 - [x] Record the verified dataset fingerprint for each observation and require equality before closure.
 - [x] Check equal, unequal and missing fingerprints and legacy audit serialization locally.
-- [ ] Parth independently verifies the corrected [proof](demo/README.md) and [checks](README.md).
-- [ ] Record acceptance and Parth's explicit release before P7.
+- [x] Mario independently verified and accepted P6 at 56ac49b29ddfd5d1a3dc154ea03584f25a1c5211.
+- [x] Record Parth's 31 December release for P7 only.
+
+## P7 review
+
+- [x] Connect seven admin views and the subject portal to the synthetic sender.
+- [x] Exercise the complete [browser walkthrough](demo/README.md#p7-sender-dashboard), including review, grant, denied controls, proof and withdrawal.
+- [x] Test role restrictions, filtering, pagination, keyboard navigation and mobile layout. Record screenshots and regression evidence.
+- [ ] Mario independently verifies P7. Obtain separate authorization before any subsequent phase.

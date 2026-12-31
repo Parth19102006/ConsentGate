@@ -93,7 +93,7 @@ Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing 
 
 ## P6 — Proof and remediation loop
 
-**AWAITING VERIFICATION** by Parth on feat/p6-proof, based on P5 closeout 7053c6a8e29df0aa1eec36962ff941cbcb701d9c.
+**ACCEPTED** by Mario on feat/p6-proof, based on P5 closeout 7053c6a8e29df0aa1eec36962ff941cbcb701d9c.
 
 - backend/app/proof.py links baseline findings to a reviewed policy and verified transfer evidence. backend/app/scanner/service.py returns the run ID and supports protected observations. backend/app/gateway/proxy.py, demo/raw_worker.py and demo/lending_api.py support exact fixture pinning.
 - demo/proof.py requires explicit version approval before publication. The [procedure](demo/README.md) and [comparison contract](docs/api-contract.md) document the local JSON output, case scope and limits. The runner uses disposable storage.
@@ -106,4 +106,13 @@ Mario's review of 0b380ac78fcff526aeec1ad23a82baff5e3c6bdf identified a missing 
 - The optional audit field preserves legacy serialization. The protected run links its transfer ID, sequence and audit hash in existing coverage metadata. The local CLI uses temporary storage.
 - The corrected local suite passed 202 pytest cases, including four dataset comparisons and a legacy audit serialization regression. Both matched replays still resolved all three paths. Ruff lint and formatting (59 files), strict Pyright, pip check and Alembic upgrade passed.
 
-The [roadmap](ROADMAP.md) defines all phase gates. P7–P9 remain pending. Parth will personally verify P6 and decide whether to release P7.
+Mario independently verified the exact export of 56ac49b29ddfd5d1a3dc154ea03584f25a1c5211. Pinned dependencies, lint, formatting, types, migration and 202 tests passed. Both matched replays resolved three findings with matching dataset fingerprints. Wrong-purpose and revoked calls were denied. The verified sequence was four. P6 acceptance covers local synthetic evidence. P5 isolation evidence covers its tested topology. No new hosted CI ran.
+
+## P7 — Sender dashboard
+
+**AWAITING VERIFICATION** by Mario on feat/dashboard. Parth released P7 on 31 December at 16:58 IST.
+
+- The [launcher](demo/dashboard.py) enables the local demo only. It uses separate admin and subject sessions, server-held scanner and partner credentials, the approved case, a temporary database and a separate checkpoint. The [dashboard](frontend/src/Dashboard.tsx) and [typed client](frontend/src/sender.ts) connect seven admin views and the existing portal. The overview uses recent verified events separately from the filtered page.
+- The [browser test](frontend/tests/dashboard_browser.py) passed in headless Chromium with desktop and mobile layouts. The [guide](demo/README.md#p7-sender-dashboard) links screenshots. The transfer returned only name and loan_status. Marketing and the next call after withdrawal returned HTTP 403. The re-scan resolved 3/3 with zero persistent or new findings. Audit verification reached entry three before withdrawal. Two extra denials exercised pagination. Browser storage was empty and no page errors occurred.
+- Local checks passed for 203 pytest cases including the [dashboard integration](backend/tests/test_dashboard.py), seven Vitest cases, ESLint, TypeScript/Vite build, Ruff lint and format, strict Pyright, pip check and Alembic upgrade. A mobile assertion initially expected a single word. The corrected check matched the status and version on rerun.
+- The current proof lasts for the demo session. The overview uses the latest 100 verified events. The browser check covers keyboard navigation and viewport widths of 1440 and 390 pixels. Independent review remains pending. P8 and P9 require separate approval.

@@ -23,7 +23,7 @@ export class PortalError extends Error {
   }
 }
 
-async function request<T>(path: string, token: string, body?: object): Promise<T> {
+export async function request<T>(path: string, token: string, body?: object): Promise<T> {
   const response = await fetch("/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
@@ -34,15 +34,15 @@ async function request<T>(path: string, token: string, body?: object): Promise<T
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(15000),
   });
   if (!response.ok) throw new PortalError(response.status);
   return response.status === 204 ? undefined as T : await response.json() as T;
 }
 
-export async function signIn(token: string): Promise<string> {
+export async function signIn(token: string, expectedRole: "subject" | "admin" = "subject"): Promise<string> {
   const session = await request<{role: string; access_token: string}>("auth/login", "", { token });
-  if (session.role !== "subject") {
+  if (session.role !== expectedRole) {
     await signOut(session.access_token);
     throw new PortalError(403);
   }
