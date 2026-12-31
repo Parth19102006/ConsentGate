@@ -10,10 +10,11 @@ const panel = "rounded-2xl border border-emerald-950/10 bg-white p-6 sm:p-8";
 const title = "text-xl font-semibold tracking-tight";
 const display = (field: string) => field.replaceAll("_", " ");
 
-function ConsentForm({ notice, busy, submit }: {
+function ConsentForm({ notice, busy, submit, decline }: {
   notice: Notice;
   busy: boolean;
   submit: (fields: string[], hours: number) => void;
+  decline: () => void;
 }) {
   const [fields, setFields] = useState<string[]>([]);
   const [hours, setHours] = useState(1);
@@ -45,6 +46,10 @@ function ConsentForm({ notice, busy, submit }: {
         </select>
       </label>
       <button className={primary + " mt-6 w-full"} disabled={busy || !fields.length}>Grant consent</button>
+      <button type="button" disabled={busy} className={secondary + " mt-3 w-full"} onClick={() => {
+        setFields([]);
+        decline();
+      }}>Decline</button>
     </form>
   );
 }
@@ -130,7 +135,9 @@ export function ConsentPortal({ onChange }: { onChange?: () => void }) {
             {notices.map(notice => grants.some(grant => grant.partner_id === notice.partner_id &&
               grant.purpose === notice.purpose && grant.status === "active")
               ? <p key={notice.partner_id} className={panel}>You have an active grant for {notice.partner_id}.</p>
-              : <ConsentForm key={notice.partner_id} notice={notice} busy={busy} submit={(fields, hours) => {
+              : <ConsentForm key={notice.partner_id} notice={notice} busy={busy}
+                decline={() => setMessage("Declined. No consent was granted.")}
+                submit={(fields, hours) => {
                 void perform(async () => {
                   const grant = await grantConsent(session, notice, fields, hours);
                   setGrants(current => [grant, ...current]);
@@ -154,6 +161,8 @@ export function ConsentPortal({ onChange }: { onChange?: () => void }) {
                 <h4 className="font-semibold">{grant.partner_id} · {display(grant.purpose)}</h4>
                 <p className="capitalize">{grant.status} · Version {grant.version}</p>
                 <p>{grant.scope.map(([field]) => display(field)).join(", ")}</p>
+                <p className="text-sm text-slate-600">Granted {new Date(grant.granted_at).toLocaleString()}</p>
+                {grant.revoked_at && <p className="text-sm text-slate-600">Revoked {new Date(grant.revoked_at).toLocaleString()}</p>}
                 <p className="text-sm text-slate-600">Expiry {new Date(grant.expires_at).toLocaleString()}</p>
                 {grant.status === "active" && <button className={secondary} disabled={busy} onClick={() =>
                   void perform(async () => {

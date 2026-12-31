@@ -18,6 +18,8 @@ export interface Policy {
 }
 
 export interface Finding {
+  finding_key: string;
+  expected_type: string | null;
   path: Path;
   classification: string;
   confidence_band: string;
@@ -33,14 +35,25 @@ interface Difference {
   finding_key: string;
 }
 
+export interface Shape {
+  path: Path;
+  type: string;
+}
+
 export interface Snapshot {
   service: string;
   revision: string;
   case: string;
+  subject: string;
+  spec_sha256: string;
+  documented: Shape[];
+  baseline_id: string | null;
+  since_grant: number;
+  since_sequence: number;
   recent: Event[];
   policy: Policy;
   grants: Grant[];
-  runs: { id: string; stage: string; case_id: string; status: string; reason_code: string | null }[];
+  runs: { id: string; stage: string; case_id: string; status: string; reason_code: string | null; observed: Shape[] | null }[];
   findings: Finding[];
   proof: null | {
     status: string; reason?: string; audit_verified: boolean; audit_sequence?: number;
@@ -58,6 +71,7 @@ export interface Event {
   current_hash: string;
   event: {
     transfer_id: string; outcome: string; purpose: string; reason: string; latency_ms: number;
+    consent_version: number | null; policy_version: number | null;
     fields: { path: Path; action: string }[];
   };
 }
@@ -80,8 +94,16 @@ export function loadEvents(session: string, after: number, outcome: string) {
   return request<Feed>("audit/events?" + query, session);
 }
 
-export function run(session: string, action: Action) {
-  return request<boolean>("demo/actions", session, { action });
+export function run(session: string, action: Action, data: Snapshot) {
+  return request<boolean>("demo/actions", session, { action, case: data.case, spec_sha256: data.spec_sha256 });
+}
+
+export function reset(session: string) {
+  return request<boolean>("demo/reset", session, { confirm: "fresh synthetic session" });
+}
+
+export function versions(session: string, policy: Policy) {
+  return request<Policy[]>("policies/" + encodeURIComponent(policy.id) + "/versions", session);
 }
 
 export function publish(session: string, policy: Policy) {

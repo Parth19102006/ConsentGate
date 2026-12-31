@@ -81,6 +81,39 @@ def test_dashboard_roles_and_sender_workflow() -> None:
         assert report.json()["transfer"]["reason"] == "CONSENT_REVOKED"
         assert [row["sequence"] for row in report.json()["recent"]] == [4, 3, 2, 1]
         assert report.json()["proof"] == proof
+        assert report.json()["documented"] == [
+            {"path": ["name"], "type": "string"},
+            {"path": ["loan_status"], "type": "string"},
+        ]
+        runs = report.json()["runs"]
+        assert [len(run["observed"]) for run in runs] == [3, 6]
+        assert action("baseline").status_code == 200
+        repeated = state().json()
+        assert repeated["since_sequence"] == 4 and repeated["since_grant"] == 1
+        assert repeated["proof"] is None and repeated["transfer"] is None
+        assert repeated["baseline_id"] != proof["baseline_run"]
+        assert (
+            client.post(
+                "demo/actions",
+                headers=operator,
+                json={"action": "baseline", "case": "clean"},
+            ).status_code
+            == 422
+        )
+        reset = {"confirm": "fresh synthetic session"}
+        assert client.post("demo/reset", headers=user, json=reset).status_code == 403
+        assert client.post("demo/reset", headers=operator, json={}).status_code == 422
+        assert (
+            client.post("demo/reset", headers=operator, json=reset).status_code == 200
+        )
+        assert client.get("demo/state", headers=operator).status_code == 401
+        assert client.get("subject/consents", headers=user).status_code == 401
+        operator = login(admin)
+        fresh = state().json()
+        assert fresh["policy"]["status"] == "draft"
+        for key in ("runs", "grants", "findings", "recent"):
+            assert fresh[key] == []
+        assert fresh["proof"] is None and fresh["transfer"] is None
         for marker in (
             admin,
             subject,

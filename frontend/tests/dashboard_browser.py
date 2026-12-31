@@ -1,5 +1,6 @@
 """Run from the repo root with Playwright and Chromium in the test environment."""
 
+import json
 import os
 from pathlib import Path
 from secrets import token_urlsafe
@@ -44,24 +45,47 @@ with serve(admin, subject) as port, sync_playwright() as pw:
             page.screenshot(path=str(base / (name + ".png")), full_page=True)
             print(name, flush=True)
 
+        link("Consent portal").click()
+        page.get_by_label("Subject credential").fill(subject)
+        btn("Sign in").click()
+        page.get_by_role("checkbox").first.check()
+        btn("Decline").click()
+        wait("Declined. No consent was granted.")
+        wait("No grants yet.")
+        expect(btn("Grant consent")).to_be_disabled()
+        link("Overview").click()
         page.get_by_label("Admin credential").fill(admin)
         page.keyboard.press("Enter")
         wait("Sender walkthrough")
+        page.route(
+            "**/api/demo/state", lambda route: route.fulfill(status=503), times=1
+        )
+        btn("Refresh").click()
+        wait("Data may be stale. Refresh before continuing.")
+        btn("Refresh").click()
+        expect(page.locator(".warning")).to_have_count(0)
         snap("overview")
         link("API Registry & Scans").focus()
         page.keyboard.press("Enter")
+        page.get_by_label("Saved case").select_option("")
+        expect(btn("Run baseline")).to_be_disabled()
+        page.get_by_label("Saved case").select_option("leaky")
         btn("Run baseline").click()
+        page.get_by_text("Registered contract").click()
+        snap("scans")
         link("View findings →").click()
+        page.get_by_label("Field path").fill("pan")
+        expect(page.locator("details")).to_have_count(1)
+        page.get_by_label("Field path").fill("")
         page.locator("summary").first.click()
         snap("findings")
         link("Review policy →").click()
         expect(btn("Publish policy")).to_be_disabled()
         page.get_by_role("checkbox").check()
+        page.get_by_text("Version history").click()
         snap("review")
         btn("Publish policy").click()
         link("Open consent portal →").click()
-        page.get_by_label("Subject credential").fill(subject)
-        btn("Sign in").click()
         expect(btn("Grant consent")).to_be_disabled()
         page.get_by_role("checkbox").first.check()
         page.get_by_role("checkbox").last.check()
@@ -72,6 +96,8 @@ with serve(admin, subject) as port, sync_playwright() as pw:
         link("Live Transfers").click()
         btn("Try transfer").click()
         wait("HTTP 200 · Allowed")
+        page.locator("summary").first.click()
+        wait("Delivered 2 · Withheld 3 · Masked 0")
         assert page.locator(".result code").all_text_contents() == [
             "loan_status",
             "name",
@@ -85,6 +111,19 @@ with serve(admin, subject) as port, sync_playwright() as pw:
         expect(page.locator(".compact strong")).to_have_text(["3", "0", "0"])
         btn("Verify audit").click()
         wait("Audit verified through entry 3.")
+        with page.expect_download() as exported:
+            btn("Export redacted proof").click()
+        evidence = json.loads(exported.value.path().read_text(encoding="utf-8"))
+        assert evidence["current"] and evidence["audit"]["sequence"] == 3
+        assert evidence["proof"]["status"] == "clean"
+        for marker in (
+            admin,
+            subject,
+            "Demo Applicant B",
+            "ABCDE0000X",
+            "Synthetic review",
+        ):
+            assert marker not in str(evidence)
         snap("proof")
         link("Manage consent →").click()
         btn("Revoke consent").click()
@@ -105,13 +144,14 @@ with serve(admin, subject) as port, sync_playwright() as pw:
         wait("Page 1")
         link("Overview").click()
         wait("Sender walkthrough complete")
-        expect(
-            page.locator(".stack .card").last.locator(".rule").first
-        ).to_contain_text("CONSENT REVOKED")
+        expect(page.locator(".metrics strong")).to_have_text(
+            ["1", "0", "4", "6", "0", "clean"]
+        )
         snap("complete")
         page.set_viewport_size({"width": 390, "height": 844})
         btn("Menu").click()
         link("Proof & Audit").click()
+        expect(page.get_by_text("Historical proof", exact=False)).to_be_visible()
         snap("mobile")
         btn("Menu").click()
         link("Consent portal").click()
@@ -120,6 +160,68 @@ with serve(admin, subject) as port, sync_playwright() as pw:
         btn("Sign in").click()
         expect(page.locator("article")).to_contain_text("revoked · Version 1")
         snap("portal")
+        page.set_viewport_size({"width": 1440, "height": 1000})
+        link("API Registry & Scans").click()
+        btn("Run baseline").click()
+        link("Overview").click()
+        expect(page.locator(".steps").get_by_text("Done")).to_have_count(2)
+        expect(page.locator(".metrics strong")).to_have_text(
+            ["1", "3", "4", "6", "0", "Pending"]
+        )
+        btn("Reset demo").click()
+        btn("Cancel").click()
+        btn("Reset demo").click()
+        btn("Start fresh session").click()
+        wait("Fresh session ready. Sign in again.")
+        page.get_by_label("Admin credential").fill(admin)
+        btn("Sign in as admin").click()
+        wait("Sender walkthrough")
+        expect(page.locator(".steps").get_by_text("Done")).to_have_count(0)
+        expect(page.locator(".metrics strong")).to_have_text(
+            ["1", "0", "0", "0", "0", "Pending"]
+        )
+        link("Consent portal").click()
+        page.get_by_label("Subject credential").fill(subject)
+        btn("Sign in").click()
+        wait("No grants yet.")
+        link("API Registry & Scans").click()
+        wait("No scans yet.")
+        btn("Run baseline").click()
+        link("View findings →").click()
+        expect(page.locator("details")).to_have_count(3)
+        link("Review policy →").click()
+        page.get_by_role("checkbox").check()
+        btn("Publish policy").click()
+        link("Open consent portal →").click()
+        page.get_by_role("checkbox").first.check()
+        page.get_by_role("checkbox").last.check()
+        btn("Grant consent").click()
+        wait("Consent granted.")
+        link("Try transfer →").click()
+        btn("Try transfer").click()
+        wait("HTTP 200 · Allowed")
+        btn("Test wrong purpose").click()
+        wait("HTTP 403 · PURPOSE_NOT_PERMITTED")
+        link("API Registry & Scans").click()
+        btn("Run protected scan").click()
+        wait("clean")
+        link("Proof & Audit").click()
+        btn("Verify audit").click()
+        wait("Audit verified through entry 3.")
+        link("Manage consent →").click()
+        btn("Revoke consent").click()
+        wait("Consent revoked.")
+        link("Try transfer →").click()
+        btn("Try transfer").click()
+        wait("HTTP 403 · CONSENT_REVOKED")
+        link("Overview").click()
+        wait("Sender walkthrough complete")
+        link("API Registry & Scans").click()
+        btn("Run protected scan").click()
+        wait("incomplete")
+        link("Proof & Audit").click()
+        wait("inconclusive")
+        expect(page.locator(".compact strong")).to_have_text(["0", "0", "0"])
         assert page.evaluate("localStorage.length===0 && sessionStorage.length===0")
         assert not errors, errors
         print("PASS")

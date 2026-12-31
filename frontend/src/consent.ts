@@ -15,6 +15,8 @@ export interface Grant {
   status: "active" | "expired" | "revoked" | "inactive";
   scope: string[][];
   expires_at: string;
+  granted_at: string;
+  revoked_at: string | null;
 }
 
 export class PortalError extends Error {

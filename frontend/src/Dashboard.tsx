@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { ConsentPortal } from "./ConsentPortal";
 import { PortalError, signIn, signOut } from "./consent";
 import { field, label, loadDashboard, loadEvents, publish, run, verify,
-  type Action, type Feed, type Snapshot } from "./sender";
+  reset, versions, type Action, type Feed, type Snapshot, type Policy, type Shape, type Event } from "./sender";
 
 const routes = {
   overview: "Overview",
@@ -46,16 +46,20 @@ function Fields({ names }: { names: string[] }) {
 }
 
 function Guide({ data }: { data: Snapshot }) {
-  const allowed = data.recent.some(item => item.event.outcome === "allow");
-  const denied = (reason: string) => data.recent.some(item => item.event.reason === reason);
+  const events = data.recent.filter(item => item.sequence > data.since_sequence);
+  const grant = data.grants.find(g => g.version > data.since_grant);
+  const allowed = events.some(item => item.event.outcome === "allow" &&
+    item.event.consent_version === grant?.version && item.event.transfer_id !== data.proof?.transfer_id);
+  const denied = (reason: string) => events.some(item => item.event.reason === reason &&
+    item.event.consent_version === grant?.version);
   const steps: [string, Page, boolean][] = [
     ["Run baseline", "scans", data.findings.length > 0],
     ["Review policy", "policies", data.policy.status === "published"],
-    ["Grant consent", "portal", data.grants.some(g => ["active", "revoked"].includes(g.status))],
+    ["Grant consent", "portal", !!grant && ["active", "revoked"].includes(grant.status)],
     ["Try transfer", "transfers", allowed],
     ["Test wrong purpose", "transfers", denied("PURPOSE_NOT_PERMITTED")],
-    ["Re-scan & verify", "proof", data.proof?.status === "clean" && data.proof.audit_verified],
-    ["Revoke consent", "portal", data.grants[0]?.status === "revoked"],
+    ["Re-scan & verify", "proof", data.proof?.status === "clean" && data.proof.audit_verified && data.proof.consent_version === grant?.version],
+    ["Revoke consent", "portal", grant?.status === "revoked"],
     ["Confirm denial", "transfers", denied("CONSENT_REVOKED")],
   ];
   const next = steps.findIndex(([, , done]) => !done);
@@ -69,17 +73,62 @@ function Guide({ data }: { data: Snapshot }) {
   </Panel>;
 }
 
-function Overview({ data }: { data: Snapshot }) {
-  const resolved = data.proof?.resolved.length ?? 0;
-  const count = data.findings.length;
+function Timeline({ events }: { events: Event[] }) {
+  const minutes = new Map<number, { allow: number; deny: number }>();
+  for (const entry of events.slice().reverse()) {
+    const minute = Math.floor(Date.parse(entry.recorded_at) / 60000);
+    const totals = minutes.get(minute) ?? { allow: 0, deny: 0 };
+    if (entry.event.outcome === "allow") totals.allow++;
+    else totals.deny++;
+    minutes.set(minute, totals);
+  }
+  const peak = Math.max(1, ...Array.from(minutes.values(), t => t.allow + t.deny));
+  return <Panel title="Transfer outcomes">
+    <p>Local time · Active minutes in the latest {events.length} verified events</p>
+    {Array.from(minutes, ([minute, totals]) => <div className="timeline" key={minute}>
+      <time>{new Date(minute * 60000).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>
+      <div className="bars" aria-hidden="true">
+        <span style={{width: totals.allow / peak * 100 + "%"}} />
+        <span style={{width: totals.deny / peak * 100 + "%"}} />
+      </div>
+      <span>{totals.allow} allowed · {totals.deny} denied</span>
+    </div>)}
+    {!events.length && <p>No transfers yet.</p>}
+  </Panel>;
+}
+
+function isCurrent(data: Snapshot) {
+  return data.proof?.audit_verified && data.grants.some(g => g.status === "active" && g.version === data.proof?.consent_version)
+    && data.policy.version === data.proof.policy_version && data.policy.status === "published";
+}
+
+function Overview({ data, startFresh, disabled }: { data: Snapshot; startFresh: () => void; disabled: boolean }) {
+  const [confirm, setConfirm] = useState(false);
+  const resolved = new Set(data.proof?.resolved.map(d => d.finding_key));
+  const open = data.findings.filter(f => !resolved.has(f.finding_key));
+  const withheld = data.recent.flatMap(e => e.event.fields).filter(f => f.action === "strip").length;
+  const denied = data.recent.filter(e => e.event.outcome === "deny").length;
   return <>
     <div className="metrics">
-      <a href="#findings">Baseline findings<strong>{count}</strong><small>{count ? "Undeclared fields" : "Awaiting scan"}</small></a>
+      <a href="#scans">Monitored operations<strong>{data.policy.operation_id ? 1 : 0}</strong><small>{data.policy.operation_id}</small></a>
+      <a href="#findings">Open findings<strong>{open.length}</strong><small>Current baseline · {data.findings.length} found</small></a>
+      <a href="#transfers">Denied transfers<strong>{denied}</strong><small>Latest {data.recent.length} events</small></a>
+      <a href="#transfers">Withheld fields<strong>{withheld}</strong><small>Strips in latest {data.recent.length} events</small></a>
       <a href="#consent">Active grants<strong>{data.grants.filter(g => g.status === "active").length}</strong><small>{label(data.policy.purpose)}</small></a>
-      <a href="#proof">Resolved findings<strong>{resolved} <em>/ {count}</em></strong><small>{data.proof ? label(data.proof.status) : "Awaiting re-scan"}</small></a>
+      <a href="#proof">Latest proof<strong className="proof-status">{data.proof ? label(data.proof.status) : "Pending"}</strong><small>{data.proof && !isCurrent(data) ? "Historical · " : ""}{resolved.size} of {data.findings.length} resolved</small></a>
     </div>
     <div className="columns">
-      <Guide data={data} />
+      <div className="stack">
+        <Guide data={data} />
+        <Panel title="Demo Studio">
+          <button className="secondary" disabled={disabled} onClick={() => setConfirm(true)}>Reset demo</button>
+          {confirm && <div role="group" aria-label="Confirm reset">
+            <p>Start a fresh synthetic session with a new draft and empty history. Both roles will sign in again.</p>
+            <div className="actions"><button disabled={disabled} onClick={startFresh}>Start fresh session</button>
+              <button className="secondary" onClick={() => setConfirm(false)}>Cancel</button></div>
+          </div>}
+        </Panel>
+      </div>
       <div className="stack">
         <Panel title="Lending API">
           <div className="row"><code>{data.policy.method} {data.policy.route}</code><Badge value={data.policy.status} /></div>
@@ -87,9 +136,14 @@ function Overview({ data }: { data: Snapshot }) {
           <h3>{data.policy.status === "draft" ? "Proposed" : "Approved"} field scope</h3>
           <Fields names={data.policy.fields.map(f => field(f.path))} />
           <h3>Baseline exposure</h3>
-          {count ? data.findings.map(f => <div className="row rule" key={field(f.path)}>
+          {data.findings.length ? data.findings.map(f => <div className="row rule" key={field(f.path)}>
             <code>{field(f.path)}</code><Badge value={data.proof?.resolved.some(d => field(d.path) === field(f.path)) ? "resolved" : "review"} />
           </div>) : <p>Run the baseline to inspect the response.</p>}
+        </Panel>
+        <Panel title="Open findings by category">
+          {[...new Set(open.map(f => f.category))].map(category =>
+            <div key={category} className="row rule">{label(category)} <strong>{open.filter(f => f.category === category).length}</strong></div>)}
+          {!open.length && <p>No open findings in this baseline.</p>}
         </Panel>
         <Panel title="Latest transfers">
           {data.recent.length ? data.recent.slice(0, 3).map(({sequence, event}) =>
@@ -99,31 +153,44 @@ function Overview({ data }: { data: Snapshot }) {
         </Panel>
       </div>
     </div>
+    <Timeline events={data.recent} />
   </>;
 }
 
 function Findings({ data }: { data: Snapshot }) {
   const [filter, setFilter] = useState("");
-  const items = data.findings.filter(f => !filter || filter === f.classification);
+  const [search, setSearch] = useState("");
+  const items = data.findings.filter(f => (!filter || filter === f.classification) &&
+    field(f.path).toLowerCase().includes(search.trim().toLowerCase()));
   return <Panel title="Baseline findings">
     <div className="row">
       <p>Classification uses heuristic confidence bands.</p>
+      <label>Field path <input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
       <label>Classification <select value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="">All</option>
         {[...new Set(data.findings.map(f => f.classification))].map(c => <option key={c} value={c}>{label(c)}</option>)}
       </select></label>
     </div>
     {!items.length && <p>{data.findings.length ? "No matching findings." : "Run a baseline to see findings."}</p>}
-    {items.map(f => <details key={field(f.path)}>
-      <summary><code>{field(f.path)}</code> · {label(f.classification)} · {f.confidence_band}</summary>
-      <p>{label(f.discrepancy)} · {f.observed_type} · {label(f.category)}</p>
-      <p>{f.evidence.explanation} {f.evidence.remediation}</p>
+    <p>{data.policy.method} {data.policy.route} · Case {data.case}</p>
+    {items.map(f => <details key={f.finding_key}>
+      <summary><code>{field(f.path)}</code> · {label(f.category)} · {f.confidence_band} confidence
+        <Badge value={data.proof?.resolved.some(d => d.finding_key === f.finding_key) ? "verified" : "discovered"} />
+      </summary>
+      <p>{label(f.classification)} · {label(f.discrepancy)} · Review priority {f.classification === "personal" ? "high" : "review"}</p>
+      <div className="columns">
+        <div><h3>Documented shape</h3><code>{field(f.path)} · {f.expected_type ?? "Undeclared"}</code></div>
+        <div><h3>Observed shape</h3><code>{field(f.path)} · {f.observed_type ?? "Absent"}</code></div>
+      </div>
+      <h3>Evidence</h3><p>{f.evidence.explanation}</p>
+      <h3>Remediation</h3><p>{f.evidence.remediation}</p>
+      <a className="link" href="#policies">Policy {data.policy.id} · v{data.policy.version} →</a>
     </details>)}
     <a className="link" href="#policies">Review policy →</a>
   </Panel>;
 }
 
-function Policies({ data, approve, busy }: { data: Snapshot; approve: () => void; busy: boolean }) {
+function Policies({ data, approve, busy, history }: { data: Snapshot; approve: () => void; busy: boolean; history: Policy[] }) {
   const [reviewed, setReviewed] = useState(false);
   const p = data.policy;
   return <Panel title="Field policy">
@@ -133,9 +200,19 @@ function Policies({ data, approve, busy }: { data: Snapshot; approve: () => void
     {p.fields.map(f => <div className="row rule" key={field(f.path)}>
       <code>{field(f.path)}</code><span>{p.required.some(path => field(path) === field(f.path)) && "Required · "}<Badge value={f.action} /></span>
     </div>)}
-    {data.findings.map(f => <div className="row rule" key={field(f.path)}>
-      <code>{field(f.path)}</code><span>Default · {p.default_action}</span>
-    </div>)}
+    <h3>Preview · {data.case}</h3>
+    <p>Expected actions on observed fields with full consent. Required fields must pass validation.</p>
+    {data.runs.find(r => r.id === data.baseline_id)?.observed?.filter(s => s.path.length).map(s =>
+      <div className="row rule" key={field(s.path)}>
+        <code>{field(s.path)}</code>
+        <Badge value={p.fields.find(f => field(f.path) === field(s.path))?.action ?? p.default_action} />
+      </div>)}
+    <details><summary>Version history</summary>
+      {history.map(row => <div className="row rule" key={row.id}>
+        <span>{row.id} · v{row.version}</span><Badge value={row.status} />
+        <span>{row.fields.map(f => field(f.path) + " · " + f.action).join(", ")}</span>
+      </div>)}
+    </details>
     {p.status === "draft" && <div className="actions">
       <label><input type="checkbox" disabled={busy || !data.findings.length} checked={reviewed}
         onChange={e => setReviewed(e.target.checked)} /> I reviewed this version and its field rules</label>
@@ -146,13 +223,40 @@ function Policies({ data, approve, busy }: { data: Snapshot; approve: () => void
   </Panel>;
 }
 
+function Coverage({ title, fields }: { title: string; fields?: Shape[] | null }) {
+  return <div><h3>{title}</h3>
+    {fields ? fields.filter(f => f.path.length).map(f =>
+      <div className="row rule" key={field(f.path)}><code>{field(f.path)}</code>{f.type}</div>
+    ) : <p>Coverage unavailable</p>}
+  </div>;
+}
+
 function Proof({ data, check, disabled }: { data: Snapshot; check: () => void; disabled: boolean }) {
   const proof = data.proof;
+  const baseline = data.runs.find(r => r.id === proof?.baseline_run);
+  const protectedRun = data.runs.find(r => r.id === proof?.protected_run);
+  const current = !!isCurrent(data);
+  function download() {
+    const evidence = { proof, baseline, protected: protectedRun, documented: data.documented,
+      audit: data.recent.find(r => r.sequence === proof?.audit_sequence), current };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 2)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "consentgate-proof.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
   return <Panel title="Matched re-scan">
     <div className="row"><p>Case {data.case} · Contract v{data.revision}</p>
       {proof && <Badge value={proof.status} />}</div>
     {proof ? <>
+      <p>{!proof.audit_verified ? "No verified protected transfer for this comparison." :
+        current ? "Current grant and policy match this replay." : "Historical proof · The current grant or policy differs from the replay."}</p>
       {proof.reason && <p>{label(proof.reason)}</p>}
+      <div className="columns">
+        <Coverage title="Baseline response" fields={baseline?.observed} />
+        <Coverage title="Protected response" fields={protectedRun?.observed} />
+      </div>
       <div className="metrics compact">
         <div>Resolved<strong>{proof.resolved.length}</strong></div>
         <div>Persists<strong>{proof.persists.length}</strong></div>
@@ -171,7 +275,10 @@ function Proof({ data, check, disabled }: { data: Snapshot; check: () => void; d
         <p>Audit {proof.audit_verified ? "verified" : "unverified"} · Entry {proof.audit_sequence ?? "—"} · {proof.audit_hash}</p>
       </details>
     </> : <p>Re-scan the same case through the gateway after consent is granted.</p>}
-    <button className="secondary" disabled={disabled} onClick={check}>Verify audit</button>
+    <div className="actions">
+      <button className="secondary" disabled={disabled} onClick={check}>Verify audit</button>
+      {proof && <button disabled={disabled} className="secondary" onClick={download}>Export redacted proof</button>}
+    </div>
   </Panel>;
 }
 
@@ -188,6 +295,11 @@ function Events({ feed, page, filter, change }: {
         <summary>#{sequence} · {label(e.reason)} <Badge value={e.outcome} /></summary>
         <p>{new Date(recorded_at).toLocaleString()} · {label(e.purpose)} · {e.latency_ms} ms</p>
         <p>Transfer {e.transfer_id}</p>
+        <p>Delivered {e.fields.filter(f => f.action !== "strip").length} · Withheld {e.fields.filter(f => f.action === "strip").length} · Masked {e.fields.filter(f => f.action === "mask").length}</p>
+        {e.fields.length > 0 && <div className="columns">
+          <div><h3>Before filtering</h3><Fields names={e.fields.map(f => field(f.path))} /></div>
+          <div><h3>After filtering</h3><Fields names={e.fields.filter(f => f.action !== "strip").map(f => field(f.path))} /></div>
+        </div>}
         {e.fields.map(f => <div className="row rule" key={field(f.path)}><code>{field(f.path)}</code>{f.action}</div>)}
         <p>Audit hash {current_hash}</p>
       </details>)}
@@ -203,6 +315,10 @@ function Events({ feed, page, filter, change }: {
 export function Dashboard({ status }: { status: string }) {
   const [page, navigate] = useState(currentPage);
   const [session, setSession] = useState("");
+  const [policies, setPolicies] = useState<Policy[]>([]);
+  const [portalKey, setPortalKey] = useState(0);
+  const [caseId, setCaseId] = useState("");
+  const [spec, setSpec] = useState("");
   const [data, setData] = useState<Snapshot>();
   const [feed, setFeed] = useState<Feed>({ items: [], next_after: null });
   const [history, setHistory] = useState([0]);
@@ -219,6 +335,11 @@ export function Dashboard({ status }: { status: string }) {
     generation.current++;
     setSession("");
     setData(undefined);
+    setPolicies([]);
+    setCaseId("");
+    setSpec("");
+    setHistory([0]);
+    setFilter("");
     setFeed({ items: [], next_after: null });
     setBusy(false);
     setStale(false);
@@ -269,8 +390,14 @@ export function Dashboard({ status }: { status: string }) {
       const [snapshot, events] = await Promise.all([
         loadDashboard(token), loadEvents(token, cursors.at(-1) ?? 0, outcome),
       ]);
+      const policyHistory = await versions(token, snapshot.policy);
       if (id !== generation.current) return;
+      setPolicies(policyHistory);
       setData(snapshot);
+      if (!data) {
+        setCaseId(snapshot.case);
+        setSpec(snapshot.spec_sha256);
+      }
       setFeed(events);
       setHistory(cursors);
       setFilter(outcome);
@@ -307,12 +434,29 @@ export function Dashboard({ status }: { status: string }) {
 
   function action(name: Action) {
     void refresh(session, async () => {
-      await run(session, name);
+      if (!data) return "";
+      await run(session, name, data);
       return "";
     });
   }
 
+  async function startFresh() {
+    setBusy(true);
+    setMessage("Preparing fresh session…");
+    try {
+      await reset(session);
+      clear();
+      setPortalKey(key => key + 1);
+      setMessage("Fresh session ready. Sign in again.");
+    } catch {
+      setBusy(false);
+      setStale(true);
+      setMessage("Reset could not be confirmed. Refresh or sign in again.");
+    }
+  }
+
   const disabled = busy || stale;
+  const scopeSelected = data?.case === caseId && data?.spec_sha256 === spec;
   return <div className="dashboard">
     <aside>
       <div className="brand"><span aria-hidden="true">C</span>ConsentGate
@@ -338,23 +482,45 @@ export function Dashboard({ status }: { status: string }) {
         </div>
       </header>
       <p role="status" className={stale ? "warning" : "notice"}>{message}</p>
-      {!session && <form className="card login" onSubmit={login}>
+      {!session && page !== "portal" && <form className="card login" onSubmit={login}>
         <h2>Sender sign-in</h2>
         <label>Admin credential<input name="token" type="password" required minLength={43} maxLength={43} autoComplete="off" /></label>
         <button disabled={busy}>Sign in as admin</button>
       </form>}
+      <div hidden={page !== "portal"}>
+        <ConsentPortal key={portalKey} onChange={() => { if (session) void refresh(session); }} />
+        {session && <a className="link" href="#transfers">Try transfer →</a>}
+      </div>
       {session && data && <div className="stack">
-        {page === "overview" && <Overview data={data} />}
+        {page === "overview" && <Overview data={data} startFresh={startFresh} disabled={disabled} />}
         {page === "scans" && <Panel title="Approved API">
-          <div className="row"><code>{data.policy.method} {data.policy.route}</code><button disabled={disabled} onClick={() => action("baseline")}>Run baseline</button></div>
-          <p>{data.service} · {data.policy.operation_id} · Contract v{data.revision} · Case {data.case}</p>
+          <div className="row"><code>{data.policy.method} {data.policy.route}</code><button disabled={disabled || !scopeSelected} onClick={() => action("baseline")}>Run baseline</button></div>
+          <p>{data.service} · Synthetic staging · {data.policy.operation_id}</p>
+          <div className="actions">
+            <label>Approved specification <select value={spec} onChange={e => setSpec(e.target.value)}>
+              <option value="">Select specification</option><option value={data.spec_sha256}>OpenAPI · v{data.revision}</option>
+            </select></label>
+            <label>Saved case <select value={caseId} onChange={e => setCaseId(e.target.value)}>
+              <option value="">Select case</option><option value={data.case}>{data.case}</option>
+            </select></label>
+            <button className="secondary" disabled={disabled || !scopeSelected || !data.findings.length || data.policy.status !== "published"} onClick={() => action("rescan")}>Run protected scan</button>
+          </div>
+          <details><summary>Registered contract</summary>
+            <p>SHA-256 {data.spec_sha256}</p>
+            <Coverage title="Documented response" fields={data.documented} />
+          </details>
           <h3>Scan history</h3>
           {!data.runs.length && <p>No scans yet.</p>}
-          {data.runs.map(r => <div className="row rule" key={r.id}><span>{r.stage === "raw" ? "Baseline" : "Protected"} · {r.id}</span><Badge value={r.status} />{r.reason_code}</div>)}
+          {data.runs.map(r => <details key={r.id}>
+            <summary>{r.stage === "raw" ? "Baseline" : "Protected"} · {r.case_id} <Badge value={r.status} /></summary>
+            <p>Run {r.id}</p>
+            {r.reason_code && <p>Incomplete · {label(r.reason_code)}</p>}
+            <div className="columns"><Coverage title="Documented" fields={data.documented} /><Coverage title="Observed" fields={r.observed} /></div>
+          </details>)}
           {data.findings.length > 0 && <a className="link" href="#findings">View findings →</a>}
         </Panel>}
         {page === "findings" && <Findings data={data} />}
-        {page === "policies" && <Policies key={data.policy.id + ":" + data.policy.version} data={data} busy={disabled} approve={() => void refresh(session, async () => {
+        {page === "policies" && <Policies key={data.policy.id + ":" + data.policy.version} data={data} history={policies} busy={disabled} approve={() => void refresh(session, async () => {
           await publish(session, data.policy);
           return "Policy published.";
         })} />}
@@ -363,14 +529,13 @@ export function Dashboard({ status }: { status: string }) {
           {data.grants.map(g => <article key={g.id} className="rule">
             <div className="row"><strong>{g.partner_id} · {label(g.purpose)} · v{g.version}</strong><Badge value={g.status} /></div>
             <Fields names={g.scope.map(field)} />
+            <p>{data.subject} · Notice v{g.notice_version}</p>
+            <p>Granted {new Date(g.granted_at).toLocaleString()}</p>
+            {g.revoked_at && <p>Revoked {new Date(g.revoked_at).toLocaleString()}</p>}
             <p>Expires {new Date(g.expires_at).toLocaleString()}</p>
           </article>)}
           <a className="link" href="#portal">Grant or revoke in the consent portal →</a>
         </Panel>}
-        <div hidden={page !== "portal"}>
-          <ConsentPortal onChange={() => void refresh(session)} />
-          <a className="link" href="#transfers">Try transfer →</a>
-        </div>
         {page === "transfers" && <Panel title="Partner request">
           <p>{data.policy.partner_id} · {label(data.policy.purpose)}</p>
           <div className="actions">
@@ -380,6 +545,7 @@ export function Dashboard({ status }: { status: string }) {
           {data.transfer && <div className="result">
             <h3>HTTP {data.transfer.status} · {data.transfer.reason ?? "Allowed"}</h3>
             {data.transfer.fields.length ? <Fields names={data.transfer.fields} /> : <p>No fields released.</p>}
+            {data.transfer.transfer_id && <p>Transfer {data.transfer.transfer_id}</p>}
           </div>}
           <a className="link" href="#proof">Re-scan & verify →</a>
         </Panel>}

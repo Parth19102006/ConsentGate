@@ -69,4 +69,6 @@
 - [x] Connect seven admin views and the subject portal to the synthetic sender.
 - [x] Exercise the complete [browser walkthrough](demo/README.md#p7-sender-dashboard), including review, grant, denied controls, proof and withdrawal.
 - [x] Test role restrictions, filtering, pagination, keyboard navigation and mobile layout. Record screenshots and regression evidence.
+- [x] Complete the section 6 corrections for scoped metrics, coverage, field evidence, policy preview and versions, grant history, decline and independent portal access.
+- [x] Verify field counts, redacted export, historical proof, stale recovery, fresh baseline and confirmed reset with a second browser walkthrough.
 - [ ] Mario independently verifies P7. Obtain separate authorization before any subsequent phase.

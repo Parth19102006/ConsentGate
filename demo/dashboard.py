@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Generator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from getpass import getpass
 from hashlib import sha256
 from pathlib import Path
@@ -31,6 +31,8 @@ from backend.app.models import (
     Subject,
 )
 from backend.app.proof import Observation, ProofSession, summarize
+from backend.app.scanner.cases import Cases
+from backend.app.scanner.openapi import parse_spec
 from demo.control import provision
 from demo.lending_api import DEMO
 from demo.runner import ROOT, loopback_server
@@ -38,9 +40,11 @@ from demo.seed import ORGANIZATION
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import URL, Table, select
+from pydantic import TypeAdapter
+from sqlalchemy import URL, Integer, Table, literal_column, select
 from sqlalchemy.orm import Session
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.types import Receive, Scope, Send
 
 from alembic import command
 
@@ -53,7 +57,9 @@ class Result(Contract):
 
 
 class FindingView(Contract):
+    finding_key: str | None
     path: FieldPath
+    expected_type: str | None
     classification: str | None
     confidence_band: str | None
     category: str | None
@@ -62,18 +68,33 @@ class FindingView(Contract):
     evidence: dict[str, str] | None
 
 
+class Shape(Contract):
+    path: tuple[str | None, ...]
+    type: str
+
+
+SHAPES = TypeAdapter(list[Shape])
+
+
 class RunView(Contract):
     id: str
     stage: str
     case_id: str
     status: str
     reason_code: str | None
+    observed: list[Shape] | None
 
 
 class Snapshot(Contract):
     service: str
     revision: str
     case: str
+    subject: str
+    spec_sha256: str
+    documented: list[Shape]
+    baseline_id: str | None
+    since_sequence: int
+    since_grant: int
     policy: registry.PolicyView
     grants: list[registry.GrantView]
     runs: list[RunView]
@@ -85,6 +106,12 @@ class Snapshot(Contract):
 
 class Action(Contract):
     action: Literal["baseline", "transfer", "marketing", "rescan"]
+    case: Literal["leaky"] = "leaky"
+    spec_sha256: str | None = None
+
+
+class Reset(Contract):
+    confirm: Literal["fresh synthetic session"]
 
 
 def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) -> None:
@@ -92,9 +119,12 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
     baseline: Observation | None = None
     proof_report: dict[str, object] | None = None
     transfer: Result | None = None
+    since_sequence = 0
+    since_grant = 0
     engine = app.state.engine
     spec = (DEMO / "openapi/lending.json").read_bytes()
     cases = (DEMO / "cases/loans.json").read_bytes()
+    case = next(c for c in Cases.model_validate_json(cases).cases if c.id == "leaky")
 
     @app.get("/api/demo/available")
     def available() -> bool:
@@ -139,7 +169,7 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
         runs = db.scalars(
             select(ScanRun)
             .where(ScanRun.service_id == service.id)
-            .order_by(ScanRun.id)
+            .order_by(literal_column("scan_runs.rowid", Integer).desc())
             .limit(100)
         )
         findings = db.scalars(
@@ -150,10 +180,33 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
         return Snapshot(
             service=service.id,
             revision=service.spec_revision,
-            case="leaky",
+            case=case.id,
+            subject=case.subject_ref,
+            spec_sha256=sha256(spec).hexdigest(),
+            documented=[
+                Shape(path=(key,), type=value.kind)
+                for key, value in parse_spec(
+                    spec, service.spec_revision
+                ).schema.properties.items()
+            ],
+            baseline_id=baseline.result.run_id if baseline else None,
+            since_sequence=since_sequence,
+            since_grant=since_grant,
             policy=policy,
             grants=grants,
-            runs=[RunView.model_validate(r, from_attributes=True) for r in runs],
+            runs=[
+                RunView(
+                    id=r.id,
+                    stage=r.stage,
+                    case_id=r.case_id,
+                    status=r.status,
+                    reason_code=r.reason_code,
+                    observed=SHAPES.validate_python(r.coverage["observed"])
+                    if r.coverage
+                    else None,
+                )
+                for r in runs
+            ],
             findings=[
                 FindingView.model_validate(f, from_attributes=True) for f in findings
             ],
@@ -212,20 +265,35 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
 
     @app.post("/api/demo/actions")
     def act(body: Action, request: Request) -> bool:
-        nonlocal baseline, proof_report, transfer
+        nonlocal baseline, proof_report, transfer, since_sequence, since_grant
+        sequence, version = 0, 0
         # Close the admin read transaction before the gateway starts its own writes.
         with lock, Session(engine, expire_on_commit=False) as db:
             with db.begin():
                 identity = auth.admin(auth.authenticate(request, db))
                 if identity.organization_id != ORGANIZATION:
                     raise HTTPException(403, "FORBIDDEN")
+                if body.spec_sha256 and body.spec_sha256 != sha256(spec).hexdigest():
+                    raise HTTPException(409, "STALE_SPEC")
                 policies = registry.list_policies(db, identity)
                 if not policies:
                     raise HTTPException(409, "POLICY_UNAVAILABLE")
                 policy = policies[0]
-            proof = ProofSession(db, gateway.journal, spec, cases, pin, "leaky", policy)
+                if body.action == "baseline":
+                    sequence = feed.verified(request, db, identity).sequence
+                    version = db.scalar(
+                        select(ConsentGrant.version)
+                        .where(ConsentGrant.subject_ref == case.subject_ref)
+                        .order_by(ConsentGrant.version.desc())
+                        .limit(1)
+                    )
+            proof = ProofSession(
+                db, gateway.journal, spec, cases, pin, body.case, policy
+            )
             if body.action == "baseline":
                 baseline = asyncio.run(proof.baseline(tokens["scanner"]))
+                since_sequence = sequence
+                since_grant = version or 0
                 gateway.redactor = proof.redactor
                 proof_report = None
                 transfer = None
@@ -240,7 +308,7 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
 
 
 @contextmanager
-def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
+def workspace(admin: str, subject: str) -> Generator[FastAPI]:
     tokens = {
         "admin": admin,
         "subject": subject,
@@ -265,19 +333,52 @@ def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
                 journal, secret, PrivateTransport(secret, fixture_sha256=pin)
             )
             app = create_app(engine, gateway)
-            app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
             dashboard(app, gateway, tokens, pin)
-            if ui:
-                dist = ROOT / "frontend/dist"
-                if not (dist / "index.html").is_file():
-                    raise SystemExit("Build the frontend with npm run build first.")
-                app.mount("/assets", StaticFiles(directory=dist / "assets"))
-                app.get("/")(lambda: FileResponse(dist / "index.html"))
-            with loopback_server(app) as port:
-                app.state.port = port
-                yield port
+            yield app
         finally:
             engine.dispose()
+
+
+@contextmanager
+def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
+    # Retire whole workspaces. An in-flight request retains its original app.
+    with ExitStack() as resources:
+        current = resources.enter_context(workspace(admin, subject))
+        remaining = 3
+        lock = Lock()
+        app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+        app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1"])
+
+        @app.post("/api/demo/reset")
+        def reset(body: Reset, request: Request) -> bool:
+            nonlocal current, remaining
+            with lock:
+                with Session(current.state.engine) as db, db.begin():
+                    actor = auth.admin(auth.authenticate(request, db))
+                    if actor.organization_id != ORGANIZATION:
+                        raise HTTPException(403, "FORBIDDEN")
+                if not remaining:
+                    raise HTTPException(409, "DEMO_LIMIT")
+                fresh = resources.enter_context(workspace(admin, subject))
+                fresh.state.port = current.state.port
+                current = fresh
+                remaining -= 1
+            return True
+
+        if ui:
+            dist = ROOT / "frontend/dist"
+            if not (dist / "index.html").is_file():
+                raise SystemExit("Build the frontend with npm run build first.")
+            app.mount("/assets", StaticFiles(directory=dist / "assets"))
+            app.get("/")(lambda: FileResponse(dist / "index.html"))
+
+        async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
+            await current(scope, receive, send)
+
+        app.mount("/", dispatch)
+        with loopback_server(app) as port:
+            current.state.port = port
+            yield port
 
 
 if __name__ == "__main__":
