@@ -129,3 +129,36 @@ Resolved paths disappeared. Persistent paths remain visible even when the observ
 Use ordered JSON segments. Strings are literal keys and null denotes an array element. For example, `["accounts",null,"balance"]` represents `accounts[].balance`. The literal key `["accounts[].balance"]` remains distinct. A null value in a payload does not alter its path. Limit paths to 32 segments, keys to 128 characters and each event to 512 field decisions. Reject empty keys and control characters. Validate dynamic keys against approved metadata before persistence.
 
 [Shared schemas](../backend/app/contracts.py) specify the reason codes, field actions, transfer metadata and audit entry. Use opaque UUIDs and registered purpose identifiers. Event fields carry paths and reasons only. The audit record adds chain identity, sequence, timezone-aware time and previous/current hashes. Schema validation alone cannot establish a valid decision, sanitized metadata or chain integrity.
+
+## Local demo examples
+
+Use the printed loopback address from `python -m demo`. The [measurement runner](../demo/measure.py) shows complete authenticated calls with ephemeral credentials. The examples below show the bodies and role boundaries. Send a single bearer session header from the matching sign-in. The sender and receiver use separate login endpoints.
+
+| Role | Request | Body or expected outcome |
+| --- | --- | --- |
+| Admin | `POST /api/demo/actions` | `{"action":"baseline","case":"leaky"}` |
+| Admin | `POST /api/policies/loan-v1/publish` | `{"expected_version":1}` |
+| Subject | `GET /api/subject/notices` | Notice version 1 and two available fields |
+| Subject | `POST /api/subject/consents` | Use the grant body below with an expiry one hour ahead |
+| Admin | `POST /api/demo/actions` | `{"action":"transfer"}` initiates a partner call. Read `GET /api/demo/state` for field names. |
+| Admin | `POST /api/demo/actions` | `{"action":"marketing"}` returns a denial in the state snapshot |
+| Admin | `POST /api/demo/actions` | `{"action":"rescan"}` generates a matched proof for the approved case |
+| Receiver | `POST /api/receiver/manifests/validate` | `{"fields":[{"path":["name"],"type":"string","required":true}]}` |
+| Receiver | `POST /api/receiver/manifests` | Wrap the validated manifest in `{"manifest":…,"expected_version":0}` for the first draft |
+| Receiver | `POST /api/receiver/manifests/publish` | `{"expected_version":1}` |
+| Admin | `POST /api/demo/actions` | `{"action":"deliver"}` requests a fresh authorized handoff |
+| Receiver | `GET /api/receiver/events` | Verified receiver entries with independent event IDs |
+| Receiver | `POST /api/receiver/quarantine/review` | Supply the original `event_id` and `"note":"Outside approved scope"` |
+| Subject | `POST /api/subject/consents/{id}/revoke` | Empty JSON object. The next transfer returns `CONSENT_REVOKED`. |
+
+```json
+{
+  "partner_id": "partner-01",
+  "purpose": "loan_processing",
+  "notice_version": "1",
+  "scope": [["name"], ["loan_status"]],
+  "expires_at": "<future UTC timestamp within 30 days>"
+}
+```
+
+The admin reads `GET /api/audit/verify`. The receiver reads `GET /api/receiver/audit/verify`. The two chains have distinct checkpoints. A successful demo action means the orchestrator finished the attempt. Check the sender status and receiver outcome in the returned state before interpreting the result.

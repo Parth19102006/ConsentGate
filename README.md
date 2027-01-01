@@ -1,12 +1,31 @@
 # ConsentGate
 
-ConsentGate checks which fields an API can release to a partner for a specific purpose. The current build includes a subject portal, a policy API and a private synthetic lending gateway. See the [roadmap](ROADMAP.md), [progress](PROGRESS.md), [architecture](docs/architecture.md) and [predecessor review](THIRD_PARTY.md).
+ConsentGate checks which fields a lending API can release to a partner for a specific purpose. The sender scans a synthetic response, applies current consent and field policy, then proves what changed. The receiver checks the authenticated handoff against its own manifest. See the [architecture](docs/architecture.md), [threat model](docs/threat-model.md), [evaluation](docs/p9/report.md) and [roadmap](ROADMAP.md).
 
-## Sender dashboard
+## Run the local demo
 
-For the complete synthetic walkthrough, follow the [dashboard guide](demo/README.md#p7-sender-dashboard) after installing the dependencies below. The dashboard launcher creates its own temporary database and serves the built frontend on loopback.
+Use Python 3.14, Node 24 and npm 11. Create and activate a virtual environment from the repository root. Install the dependencies once.
 
-## Local setup
+```sh
+python -m pip install -r backend/requirements.txt
+npm ci --prefix frontend
+```
+
+For each fresh session run one command from the repository root.
+
+```sh
+python -m demo
+```
+
+The launcher builds the installed frontend, migrates and seeds temporary sender and receiver databases, starts private workers as needed and prints a loopback address. Enter three distinct, fresh 43-character URL-safe credentials at the masked prompts. Keep them in a password manager for the admin, subject and receiver sign-ins. The launcher generates the other credentials and keys in memory. Open the address and follow the [sender walkthrough](demo/README.md#p7-sender-dashboard) and [receiver handoff](demo/README.md#p8-receiver-workspace).
+
+Use **Overview → Reset demo → Start fresh session** to start again. Reset invalidates all sessions and creates a new draft, empty histories and fresh checkpoints. The launcher allows three resets. Press Enter in the launcher to shut down and remove the temporary workspaces.
+
+The demo uses one synthetic service and a trusted local host. SQLite serializes writes. A fresh raw worker starts for every protected call. The [measured workload](docs/p9/report.md#runtime) includes that startup cost. The demo provides no production deployment or compliance certification.
+
+[Five-minute pitch](docs/p9/pitch.md) · [Silent backup recording](docs/p9/walkthrough.webm) · [Dependency notes](THIRD_PARTY.md) · [API examples](docs/api-contract.md#local-demo-examples)
+
+## Standalone API and frontend setup
 
 Use Python 3.14, Node.js 24 and npm 11. From the repository root, create a virtual environment and activate it. On Windows use `.venv\Scripts\Activate.ps1`. On macOS or Linux use `source .venv/bin/activate`.
 
@@ -86,4 +105,4 @@ npm test
 npm run build
 ```
 
-See [review tasks](TASKS.md) for the current phase gate.
+For the complete local smoke test, build the frontend and run `python -m demo.release.smoke` from the root. For the synthetic measurements run `python -m demo.measure`. See the [release checks](docs/p9/report.md) and [review tasks](TASKS.md) for the current phase gate.

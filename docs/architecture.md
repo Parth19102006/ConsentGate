@@ -4,7 +4,28 @@ The [approved roadmap](../ROADMAP.md) governs scope and phase gates. The sender 
 
 The sender is a Python modular monolith with FastAPI, SQLAlchemy, SQLite and Alembic. The React, TypeScript and Tailwind frontend serves both views. A private fictional lending service runs separately. The authorized scanner compares fixed staging GET cases against a separate OpenAPI contract. It classifies observed JSON paths using deterministic rules. The gateway uses approved policy and active consent to decide which values may leave. A matched re-scan compares the protected response with the baseline. A denied or failed run cannot establish closure.
 
-The receiver will have a separate process, manifest, audit chain and database. Its guard checks the signed transfer before partner storage. The system can establish what was sent and observed, while downstream use remains outside its visibility.
+The receiver has a separate process, manifest, audit chain and database. Its guard checks the signed transfer before passing the safe projection to the in-memory synthetic consumer. The system can establish what was sent and observed, while downstream use remains outside its visibility.
+
+## Local dashboard topology
+
+```mermaid
+flowchart LR
+  Browser[Browser roles] -->|Loopback HTTP| Sender[Dashboard and sender API]
+  Sender -->|Admin review and subject consent| State[(Sender database)]
+  Sender -->|Scanner or gateway via private pipe| Raw[Private lending worker]
+  Raw -->|Synthetic JSON| Sender
+  Sender -->|Decision and proof| State
+  Sender -->|Signed head| SH[(Sender checkpoint)]
+  Sender -->|Partner handoff via private pipe| Receiver[Receiver guard]
+  Receiver -->|Manifest, replay and receipts| RD[(Receiver database)]
+  Receiver -->|Signed head| RH[(Receiver checkpoint)]
+  Receiver -->|Approved projection| Consumer[In-memory consumer]
+  Receiver -->|Redacted receipt| Sender
+```
+
+The [launcher](../demo/dashboard.py) serves built assets and both role interfaces on one loopback listener. The [receiver bridge](../demo/receiver.py) forwards an explicit set of operator routes to the private process. The receiver authenticates its own sessions. The gateway starts a fresh raw worker per call. The operator can use a separate receiver login without a sender session. The local host account controls the processes and files.
+
+The sender and receiver independently generate event IDs. Only the authenticated transfer ID joins the two logs. The protected scan checks contract bytes, dataset bytes, case, policy, subject, path scope and the new audited transfer. Each reset retires the previous workspace and creates fresh databases, keys, checkpoints and sessions. See the [demo procedure](../demo/README.md#p8-receiver-workspace) and [evaluation](p9/report.md).
 
 ## Role boundaries
 

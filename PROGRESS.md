@@ -135,7 +135,7 @@ Mario independently verified the exact archive of e200de52b2573d800cb46801a3aed3
 
 ## P8 — Receiver guard and linked evidence
 
-**AWAITING VERIFICATION** by Mario on feat/proof-receiver.
+**ACCEPTED** by Mario on feat/proof-receiver at 7a0380ee2aa5212f034eb14becab7a4d500efd16.
 
 - The [gateway](backend/app/gateway/service.py) issues an optional [envelope](backend/app/gateway/envelope.py) after the sender commits its decision. The [receiver process](demo/receiver.py) owns a separate database, operator session, journal and checkpoint. The [guard](backend/app/receiver/guard.py) verifies the metadata, payload and expiry before applying the [manifest](backend/app/receiver/manifest.py). Migration 0007 adds scoped manifests and replay claims.
 - The [receiver workspace](frontend/src/Receiver.tsx) supports validation, draft publication, version history, incoming transfers, quarantine review, independent verification and filtered audit export. The [browser walkthrough](frontend/tests/dashboard_browser.py) passed both sender sessions and a receiver handoff. Manifest v1 accepted both fields. Manifest v2 withheld loan_status. Missing envelope and replay were rejected. Sender sequence seven and receiver sequence six verified before withdrawal. The [screenshots](docs/p8/) and [instructions](demo/README.md#p8-receiver-workspace) document the run.
@@ -148,4 +148,15 @@ Mario's independent Windows run at 020e8b6ec2da9376d7e87333fe66d485f5faee05 repo
 
 An authenticated receiver operator chooses one of three review notes. The receiver audit records the original event, pseudonymous reviewer and kept-withheld resolution. The [browser run](frontend/tests/dashboard_browser.py) verified the note in [quarantine](docs/p8/quarantine.png), [history](docs/p8/reviewed.png) and the filtered export. It also verified stale recovery after a simulated 503 and separate sender and receiver results on rejection.
 
-The full Windows pytest suite passed twice, 207/207 in the working tree and 207/207 in a fresh export of the staged files. All seven frontend tests passed. Ruff, Pyright, Alembic upgrade, pip check, ESLint, TypeScript and Vite passed. Clean npm ci and both npm audit scopes reported zero vulnerabilities. The two-session Chromium sender and receiver workflow passed. Independent P8 verification remains pending.
+The full Windows pytest suite passed twice, 207/207 in the working tree and 207/207 in a fresh export of the staged files. All seven frontend tests passed. Ruff, Pyright, Alembic upgrade, pip check, ESLint, TypeScript and Vite passed. Clean npm ci and both npm audit scopes reported zero vulnerabilities. The two-session Chromium sender and receiver workflow passed.
+
+Mario verified the exact archive and roadmap, 207 backend and seven frontend tests, two additional 4/4 receiver regression runs, lint, format, types, migration, build and both npm audits. Independent Chromium runs verified sender withdrawal, receiver acceptance and quarantine, transfer linkage, invalid and replay rejection, review evidence, export and both chains. Parth released P9 on 1 January at 12:14 IST.
+
+## P9 — Evaluation and local release
+
+**AWAITING VERIFICATION** by Mario on feat/release-evaluation. The clean Compose gate remains open.
+
+- The [launcher](demo/__main__.py), [measurement runner](demo/measure.py), [release fixtures](demo/fixtures/classification/release.json) and [browser capture](frontend/tests/recording.py) were introduced at 4989c3c8c77d6a8158d4ce95db23d6ad86e90fd6. A recording handoff returned HTTP 502 and a clean-archive smoke failed during timing. The corrected build c267db248ef032e9367bbaa6bdaa1f779882ac0a uses the shared [fixture reader](demo/loan_data.py) in the private worker and separates smoke from timing.
+- The [evaluation](docs/p9/report.md) records 9/9 unique paths across four complete cases, two incomplete cases and 81.8% F1 on 50 scored fields out of 60. The matched proof resolved 3/3. All six post-revocation requests were denied. The 24 paired measurements showed a median increase of 296.518 ms and p95 increase of 369.458 ms. [Raw aggregate results](docs/p9/measurements.json).
+- The corrected archive passed 209 backend and seven frontend tests, clean local smoke, lint, formatting, types, migration and build. pip-audit and both npm audit scopes returned zero known vulnerabilities. Two browser reruns passed after an intermittent stale warning at the final denied re-scan. The [silent recording](docs/p9/walkthrough.webm) shows the completed sender and receiver flow. The [presenter guide](docs/p9/pitch.md) includes updated pitch copy.
+- Docker was unavailable. The [clean Compose smoke](demo/release/compose.yml) and the updated [sender isolation run](demo/isolation/run.py) await an authorized Docker host. No hosted CI or deployment ran for P9.

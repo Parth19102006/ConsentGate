@@ -82,4 +82,12 @@
 - [x] Run regressions, dependency checks, migration and build. Record screenshots. Defer optional AI.
 - [x] Verify graceful receiver shutdown, timeout and restart, reset and temporary database cleanup.
 - [x] Verify authenticated quarantine notes and resolution, redacted export, stale recovery and separate sender and receiver outcomes.
-- [ ] Mario independently verifies P8. Obtain separate approval for any subsequent phase.
+- [x] Mario independently verified and accepted P8 at 7a0380ee2aa5212f034eb14becab7a4d500efd16. Parth released P9 on 1 January at 12:14 IST.
+
+## P9 release review
+
+- [x] Freeze the synthetic workload and record discovery, classifier, sender, receiver, audit and latency measurements.
+- [x] Package the launcher, reset, clean local smoke, architecture, API examples and release notes.
+- [x] Verify locked installs, audits, full regression, browser walkthrough and redacted evidence. Record the silent backup and presenter guide.
+- [ ] Run the clean Compose test on an authorized Docker host. Docker is unavailable locally.
+- [ ] Mario independently verifies P9. Obtain owner acceptance before release.

@@ -1,0 +1,223 @@
+{
+  "commit": "c267db248ef032e9367bbaa6bdaa1f779882ac0a",
+  "hardware": "AMD Ryzen 7 7445HS, 12 logical processors",
+  "classifier": {
+    "by_truth_category": {
+      "aadhaar": {
+        "likely_personal": 1,
+        "total": 2,
+        "tp": 2
+      },
+      "address": {
+        "fn": 2,
+        "likely_personal": 1,
+        "total": 3,
+        "tp": 1,
+        "unknown": 2
+      },
+      "business": {
+        "fp": 4,
+        "likely_personal": 4,
+        "tn": 11,
+        "total": 15,
+        "unknown": 5
+      },
+      "dob": {
+        "fn": 1,
+        "total": 4,
+        "tp": 2,
+        "unknown": 2
+      },
+      "email": {
+        "likely_personal": 2,
+        "total": 4,
+        "tp": 4
+      },
+      "financial": {
+        "likely_personal": 2,
+        "total": 4,
+        "tp": 3,
+        "unknown": 1
+      },
+      "free_text": {
+        "fn": 1,
+        "likely_personal": 1,
+        "total": 3,
+        "tp": 1,
+        "unknown": 2
+      },
+      "identifier": {
+        "fn": 1,
+        "likely_personal": 2,
+        "total": 4,
+        "tp": 2,
+        "unknown": 2
+      },
+      "ip": {
+        "likely_personal": 1,
+        "total": 3,
+        "tp": 3
+      },
+      "name": {
+        "fn": 3,
+        "likely_personal": 2,
+        "total": 5,
+        "tp": 2,
+        "unknown": 3
+      },
+      "pan": {
+        "likely_personal": 2,
+        "total": 4,
+        "tp": 3,
+        "unknown": 1
+      },
+      "phone": {
+        "likely_personal": 3,
+        "total": 5,
+        "tp": 4,
+        "unknown": 1
+      },
+      "unknown": {
+        "total": 4,
+        "unknown": 4
+      }
+    },
+    "classifier_revision": "rules-1.0.0",
+    "counts": {
+      "ambiguous": 10,
+      "ambiguous_unknown": 10,
+      "fn": 8,
+      "fp": 4,
+      "non_personal": 15,
+      "personal": 35,
+      "tn": 11,
+      "tp": 27,
+      "unknown": 23
+    },
+    "error_ids": {
+      "category_mismatch": [],
+      "fn": [
+        "R01",
+        "R03",
+        "R04",
+        "R22",
+        "R24",
+        "R26",
+        "R32",
+        "R35"
+      ],
+      "fp": [
+        "R41",
+        "R42",
+        "R43",
+        "R44"
+      ]
+    },
+    "f1": 0.8181818181818182,
+    "fixture_sha256": "3872b7aaf5028baabdc243cb769bc5b34ba1645c2c4a64aa46aada6960e33f87",
+    "precision": 0.8709677419354839,
+    "recall": 0.7714285714285715,
+    "total": 60
+  },
+  "closure": {
+    "baseline": 3,
+    "inconclusive": 1,
+    "new": 0,
+    "persists": 0,
+    "resolved": 3
+  },
+  "discovery": {
+    "cases": {
+      "array": {
+        "finding_rows": 4,
+        "observed": 3,
+        "planted": 3,
+        "status": "findings"
+      },
+      "clean": {
+        "finding_rows": 0,
+        "observed": 0,
+        "planted": 0,
+        "status": "clean"
+      },
+      "error": {
+        "reason": "http_error",
+        "status": "incomplete"
+      },
+      "leaky": {
+        "finding_rows": 3,
+        "observed": 3,
+        "planted": 3,
+        "status": "findings"
+      },
+      "malformed": {
+        "reason": "invalid_response",
+        "status": "incomplete"
+      },
+      "nested": {
+        "finding_rows": 3,
+        "observed": 3,
+        "planted": 3,
+        "status": "findings"
+      }
+    },
+    "complete": 4,
+    "fn": 0,
+    "fp": 0,
+    "precision": 1,
+    "recall": 1,
+    "tp": 9
+  },
+  "enforcement": {
+    "denied": 10,
+    "field_actions": {
+      "allow": 63,
+      "mask": 1,
+      "strip": 96
+    },
+    "permitted": 32,
+    "post_revoke_denials": 6,
+    "reasons": {
+      "ALLOW": 32,
+      "CONSENT_MISSING": 1,
+      "CONSENT_REVOKED": 6,
+      "POLICY_UNAVAILABLE": 1,
+      "PURPOSE_NOT_PERMITTED": 1,
+      "SUBJECT_NOT_AUTHORIZED": 1
+    },
+    "stripped_paths": 96
+  },
+  "fixture_revision": "1.0.0",
+  "fixture_sha256": "8f23e2a3367c72ed7b59d4f8408d1206e791dcf9d552effb80d7da9d2dbc9633",
+  "latency": {
+    "concurrency": 1,
+    "direct": {
+      "p50_ms": 2.538,
+      "p95_ms": 3.35,
+      "requests_per_second": 380.709
+    },
+    "gateway": {
+      "p50_ms": 298.884,
+      "p95_ms": 372.605,
+      "requests_per_second": 3.199
+    },
+    "paired_difference": {
+      "p50_ms": 296.518,
+      "p95_ms": 369.458
+    },
+    "pairs": 24,
+    "warmup_pairs": 2
+  },
+  "os": "Windows-11-10.0.26300-SP0",
+  "python": "3.14.3",
+  "receiver": {
+    "accepted": 1,
+    "quarantined": 2,
+    "rejected": 2,
+    "withheld_paths": 2
+  },
+  "verified_entries": {
+    "receiver": 5,
+    "sender": 42
+  }
+}
