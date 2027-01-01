@@ -1,43 +1,32 @@
-"""Private lending service. It receives one request over stdin and opens no socket."""
+"""Serve one private lending request over stdin and stdout without a listener."""
 
-import asyncio
 import json
 import os
 import re
 import sys
 
-import httpx
-from backend.app.gateway.proxy import MAX_BYTES, ORIGIN
-from demo.lending_api import lending_api
+from demo.loan_data import Lending
 
 
-async def run() -> None:
+def run() -> None:
     request = json.loads(sys.stdin.buffer.read(1024))
     path = request["path"]
     if not re.fullmatch(r"/loans/subject-[0-9]{2}", path):
         raise ValueError("Invalid private route")
-    app = lending_api(
+    service = Lending(
         os.environ["CONSENTGATE_UPSTREAM_TOKEN"],
-        fixture_sha256=os.getenv("CONSENTGATE_FIXTURE_SHA256"),
+        os.getenv("CONSENTGATE_FIXTURE_SHA256"),
     )
-    async with httpx.AsyncClient(
-        base_url=ORIGIN,
-        transport=httpx.ASGITransport(app=app),
-        trust_env=False,
-        follow_redirects=False,
-    ) as client:
-        response = await client.get(
-            path, headers={"Authorization": request["authorization"]}
-        )
-    if len(response.content) > MAX_BYTES:
-        raise ValueError("Invalid response size")
+    response = service.get(
+        path.removeprefix("/loans/"), [request["authorization"].encode()]
+    )
     metadata = {
-        "status": response.status_code,
-        "media": response.headers.get("content-type", ""),
-        "fixture_sha256": app.state.fixture_sha256,
+        "status": response.status,
+        "media": "application/json" if response.body else "",
+        "fixture_sha256": service.digest,
     }
-    sys.stdout.buffer.write(json.dumps(metadata).encode() + b"\n" + response.content)
+    sys.stdout.buffer.write(json.dumps(metadata).encode() + b"\n" + response.body)
 
 
 if __name__ == "__main__":
-    asyncio.run(run())
+    run()

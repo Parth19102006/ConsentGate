@@ -13,6 +13,7 @@ from typing import Any
 PRIVATE_FILES = (
     "/app/demo/raw_worker.py",
     "/app/demo/lending_api.py",
+    "/app/demo/loan_data.py",
     "/app/demo/fixtures/loans.json",
     "/app/backend/app/gateway/audit.py",
     "/state/sender.sqlite3",

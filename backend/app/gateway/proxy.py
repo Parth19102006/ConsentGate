@@ -24,7 +24,7 @@ class FetchedLoan:
 
 
 class PrivateTransport(httpx.AsyncBaseTransport):
-    """Run one raw ASGI request in a child with only private anonymous pipes."""
+    """Run one lending request in a child with only private anonymous pipes."""
 
     def __init__(self, token: str, *, fixture_sha256: str | None = None) -> None:
         self._token = token
@@ -62,7 +62,7 @@ class PrivateTransport(httpx.AsyncBaseTransport):
             message = json.dumps(
                 {
                     "path": request.url.path,
-                    "authorization": request.headers["authorization"],
+                    "authorization": request.headers.get("authorization", ""),
                 }
             ).encode()
             process.stdin.write(message)

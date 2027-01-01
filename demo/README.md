@@ -30,7 +30,7 @@ This P1 topology assumes a trusted host. Local clients can reach the listener bu
 
 ## P5 private worker topology
 
-Run `python -m demo.gateway_probe` separately from the P1 and P2 runners. P5 uses a different topology. The gateway alone listens on an ephemeral loopback port. The partner runs in a separate Python process with an isolated import path, a separate working directory, a minimal environment and only its credential on stdin. The HTTPX transport launches the raw FastAPI worker for one request over anonymous pipes. The worker opens no network listener. The fixed origin `http://lending.internal` identifies that transport and requires no DNS lookup.
+Run `python -m demo.gateway_probe` separately from the P1 and P2 runners. P5 uses a different topology. The gateway alone listens on an ephemeral loopback port. The partner runs in a separate Python process with an isolated import path, a separate working directory, a minimal environment and only its credential on stdin. The HTTPX transport launches the private lending worker for one request over anonymous pipes. The worker uses the same fixture reader and credential check as the loopback FastAPI adapter. It opens no network listener. The fixed origin `http://lending.internal` identifies that transport and requires no DNS lookup.
 
 The partner probe checks that the gateway has no direct raw route (404), the partner cannot read administrative events (403) and the allowed response contains only name and loan status. After revocation, a fresh partner process receives 403 with CONSENT_REVOKED. The admin verifies the two audit entries. No process receives the other roles' credentials from the probe.
 

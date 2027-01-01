@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -6,6 +7,7 @@ import httpx
 import pytest
 from alembic.config import Config
 from backend.app.db import open_database
+from backend.app.gateway.proxy import ORIGIN, PrivateTransport
 from backend.app.models import ApiService, ConsentGrant, Finding, Policy, ScanRun
 from demo.identities import Identities
 from demo.lending_api import DEMO
@@ -49,6 +51,25 @@ def test_saved_cases_and_intended_contract() -> None:
         for case in manifest.cases:
             assert responses[case.id].status_code == case.expected_status
             assert responses[case.id].headers["content-type"] == "application/json"
+
+        async def check_pipe() -> None:
+            async with httpx.AsyncClient(
+                base_url=ORIGIN,
+                transport=PrivateTransport(scanner),
+                trust_env=False,
+            ) as pipe:
+                for case in manifest.cases:
+                    reply = await pipe.get(
+                        f"/loans/{case.subject_ref}",
+                        headers={"Authorization": f"Bearer {scanner}"},
+                    )
+                    expected = responses[case.id]
+                    assert reply.status_code == expected.status_code
+                    assert reply.content == expected.content
+                denied = await pipe.get("/loans/subject-02")
+                assert denied.status_code == 403 and not denied.content
+
+        asyncio.run(check_pipe())
         clean = responses["clean"].json()
         leaky = responses["leaky"].json()
         assert set(clean) == {"name", "loan_status"}

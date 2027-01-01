@@ -10,6 +10,7 @@
 !demo/control.py
 !demo/identities.py
 !demo/lending_api.py
+!demo/loan_data.py
 !demo/raw_worker.py
 !demo/seed.py
 !demo/fixtures/

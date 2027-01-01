@@ -13,7 +13,7 @@ RUN python -m pip install --no-cache-dir -r /app/requirements.txt
 COPY backend/app /app/backend/app
 COPY backend/alembic /app/backend/alembic
 COPY backend/alembic.ini /app/backend/alembic.ini
-COPY demo/control.py demo/identities.py demo/lending_api.py demo/raw_worker.py demo/seed.py /app/demo/
+COPY demo/control.py demo/identities.py demo/lending_api.py demo/loan_data.py demo/raw_worker.py demo/seed.py /app/demo/
 COPY demo/fixtures/loans.json /app/demo/fixtures/
 COPY demo/isolation/sender.py /app/sender.py
 # Named volumes inherit the initial directories and their group ownership.

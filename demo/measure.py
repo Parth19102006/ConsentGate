@@ -141,7 +141,7 @@ def benchmark(
     }
 
 
-def run() -> dict[str, object]:
+def run(*, timing: bool = True) -> dict[str, object]:
     admin, subject, partner, receiver, scanner = (token_urlsafe(32) for _ in range(5))
     secrets = [admin, subject, partner, scanner, receiver]
     with (
@@ -241,7 +241,12 @@ def run() -> dict[str, object]:
         post("policies/loan-v1/publish", {"expected_version": 1})
         denial("PURPOSE_NOT_PERMITTED", PATH + "?purpose=marketing")
         denial("SUBJECT_NOT_AUTHORIZED", "/loans/subject-03")
-        latency = benchmark(direct, protected)
+        if timing:
+            latency = benchmark(direct, protected)
+        else:
+            direct()
+            protected()
+            latency = None
         proof = action("rescan")["proof"]
         require(proof["status"] == "clean" and proof["audit_verified"], "Matched proof")
 

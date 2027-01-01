@@ -45,5 +45,5 @@ def check_startup() -> None:
 
 if __name__ == "__main__":
     check_startup()
-    run()
+    run(timing=False)
     print("Built UI, reset, sender and receiver checks passed.")
