@@ -6,6 +6,7 @@ from pathlib import Path
 from secrets import token_urlsafe
 
 from demo.dashboard import serve
+from frontend.tests.recording import Recording
 from playwright.sync_api import expect, sync_playwright
 
 base = Path(os.environ["CONSENTGATE_SCREENSHOTS"])
@@ -18,6 +19,7 @@ with (
     browser = pw.chromium.launch(executable_path=os.getenv("CONSENTGATE_CHROMIUM"))
     try:
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
+        recording = None
         page.set_default_timeout(7000)
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
@@ -44,9 +46,14 @@ with (
                     "Demo Applicant B",
                     "ABCDE0000X",
                     "Synthetic review",
+                    "pending",
+                    "0000000000",
                 )
             )
+            assert page.locator("input[type=password]:visible").count() == 0
             page.screenshot(path=str(base / (name + ".png")), full_page=True)
+            if recording:
+                recording.pause()
             print(name, flush=True)
 
         link("Consent portal").click()
@@ -188,30 +195,6 @@ with (
         page.get_by_label("Subject credential").fill(subject)
         btn("Sign in").click()
         wait("No grants yet.")
-        link("API Registry & Scans").click()
-        wait("No scans yet.")
-        btn("Run baseline").click()
-        link("View findings →").click()
-        expect(page.locator("details")).to_have_count(3)
-        link("Review policy →").click()
-        page.get_by_role("checkbox").check()
-        btn("Publish policy").click()
-        link("Open consent portal →").click()
-        page.get_by_role("checkbox").first.check()
-        page.get_by_role("checkbox").last.check()
-        btn("Grant consent").click()
-        wait("Consent granted.")
-        link("Try transfer →").click()
-        btn("Try transfer").click()
-        wait("HTTP 200 · Allowed")
-        btn("Test wrong purpose").click()
-        wait("HTTP 403 · PURPOSE_NOT_PERMITTED")
-        link("API Registry & Scans").click()
-        btn("Run protected scan").click()
-        wait("clean")
-        link("Proof & Audit").click()
-        btn("Verify audit").click()
-        wait("Audit verified through entry 3.")
         link("Receiver workspace").click()
         page.get_by_label("Receiver credential").fill(receiver)
         btn("Sign in as receiver").click()
@@ -224,6 +207,44 @@ with (
         expect(btn("Validate and save draft")).to_be_disabled()
         btn("Refresh receiver").click()
         expect(btn("Validate and save draft")).to_be_enabled()
+        link("Overview").click()
+        wait("Sender walkthrough")
+        if os.getenv("CONSENTGATE_RECORD") == "1":
+            recording = Recording(page, base)
+            snap("start")
+        link("API Registry & Scans").click()
+        wait("No scans yet.")
+        btn("Run baseline").click()
+        link("View findings →").click()
+        expect(page.locator("details")).to_have_count(3)
+        page.locator("summary").first.click()
+        snap("baseline")
+        link("Review policy →").click()
+        page.get_by_role("checkbox").check()
+        snap("policy")
+        btn("Publish policy").click()
+        link("Open consent portal →").click()
+        page.get_by_role("checkbox").first.check()
+        page.get_by_role("checkbox").last.check()
+        snap("consent")
+        btn("Grant consent").click()
+        wait("Consent granted.")
+        link("Try transfer →").click()
+        btn("Try transfer").click()
+        wait("HTTP 200 · Allowed")
+        snap("projected")
+        btn("Test wrong purpose").click()
+        wait("HTTP 403 · PURPOSE_NOT_PERMITTED")
+        snap("purpose")
+        link("API Registry & Scans").click()
+        btn("Run protected scan").click()
+        wait("clean")
+        link("Proof & Audit").click()
+        btn("Verify audit").click()
+        wait("Audit verified through entry 3.")
+        snap("verified")
+        link("Receiver workspace").click()
+        link("Manifest").click()
         for version in (1, 2):
             if version == 2:
                 page.get_by_role("checkbox", name="loan_status").uncheck()
@@ -252,6 +273,7 @@ with (
         expect(page.locator(".result")).to_contain_text("Sender HTTP 200")
         expect(page.locator(".result")).not_to_contain_text("Allowed")
         wait("No fields accepted by the receiver.")
+        snap("invalid")
         btn("Test replay").click()
         wait("Second delivery rejected · REPLAY_DETECTED")
         link("View receiver receipts →").click()
@@ -303,8 +325,13 @@ with (
         link("Try transfer →").click()
         btn("Try transfer").click()
         wait("HTTP 403 · CONSENT_REVOKED")
+        snap("withdrawn")
         link("Overview").click()
         wait("Sender walkthrough complete")
+        if recording:
+            snap("finished")
+            recording.finish()
+            recording = None
         link("API Registry & Scans").click()
         btn("Run protected scan").click()
         wait("incomplete")

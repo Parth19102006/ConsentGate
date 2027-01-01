@@ -136,6 +136,12 @@ def api(tmp_path: Path) -> Generator[Api]:
         yield client
 
 
+def test_normal_api_has_no_demo_reset_or_receiver(api: Api) -> None:
+    api.send("demo/reset", "admin", {"confirm": "fresh synthetic session"}, 404)
+    api.send("demo/state", "admin", status=404)
+    api.send("receiver/events", "admin", status=404)
+
+
 def test_next_request_after_revocation(api: Api) -> None:
     assert api.send("subject/consents", "subject") == []
     assert api.send("subject/notices", "subject")[0]["fields"] == GRANT["scope"]

@@ -358,11 +358,17 @@ def dashboard(
 
 
 @contextmanager
-def workspace(admin: str, subject: str, receiver_credential: str) -> Generator[FastAPI]:
+def workspace(
+    admin: str,
+    subject: str,
+    receiver_credential: str,
+    *,
+    partner_token: str | None = None,
+) -> Generator[FastAPI]:
     tokens = {
         "admin": admin,
         "subject": subject,
-        "partner": token_urlsafe(32),
+        "partner": partner_token or token_urlsafe(32),
         "scanner": token_urlsafe(32),
     }
     pin = sha256((DEMO / "fixtures/loans.json").read_bytes()).hexdigest()
@@ -443,10 +449,14 @@ def serve(
             yield port
 
 
-if __name__ == "__main__":
+def main() -> None:
     admin = getpass("New admin credential (43 URL-safe characters): ")
     subject = getpass("New subject credential (43 URL-safe characters): ")
     receiver_token = getpass("New receiver credential (43 URL-safe characters): ")
     with serve(admin, subject, receiver_credential=receiver_token) as port:
         print(f"Open http://127.0.0.1:{port}/ in your browser.")
         input("Press Enter to end the demo and remove its temporary data. ")
+
+
+if __name__ == "__main__":
+    main()

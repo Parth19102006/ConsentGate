@@ -120,6 +120,20 @@ def test_heldout_metrics_and_split() -> None:
     assert "example.invalid" not in json.dumps(report)
 
 
+def test_release_split_is_independent() -> None:
+    release = examples.validate_json((FIXTURES / "release.json").read_bytes())
+    earlier = [
+        row
+        for name in ("development.json", "heldout.json")
+        for row in examples.validate_json((FIXTURES / name).read_bytes())
+    ]
+    assert len(release) == 60
+    assert len({row[0] for row in release + earlier}) == 132
+    assert not {json.dumps(row[1:3]) for row in release} & {
+        json.dumps(row[1:3]) for row in earlier
+    }
+
+
 def test_live_scan_evidence() -> None:
     ids = Identities()
     with private_service(ids.scanner) as port:

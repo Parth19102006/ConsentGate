@@ -15,8 +15,10 @@ Example = tuple[str, str, object, Truth, str]
 examples: TypeAdapter[list[Example]] = TypeAdapter(list[Example])
 
 
-def evaluate() -> dict[str, object]:
-    data = (FIXTURES / "heldout.json").read_bytes()
+def evaluate(
+    dataset: Literal["heldout.json", "release.json"] = "heldout.json",
+) -> dict[str, object]:
+    data = (FIXTURES / dataset).read_bytes()
     rows = examples.validate_json(data)
     counts: Counter[str] = Counter()
     by_category: dict[str, Counter[str]] = {}

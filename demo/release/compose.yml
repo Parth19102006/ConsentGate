@@ -1,0 +1,14 @@
+services:
+  smoke:
+    build:
+      context: ../..
+      dockerfile: demo/release/Dockerfile
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 64
+    user: "10001:10001"
+    init: true
