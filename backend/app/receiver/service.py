@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from .. import auth
 from ..contracts import Contract
-from ..gateway.audit import Entry, Head
+from ..gateway.audit import Entry, Head, ReviewNote
 from ..gateway.envelope import RECEIVER
 from ..models import Credential
 from . import manifest
@@ -33,6 +33,7 @@ class Publish(Contract):
 
 class Review(Contract):
     event_id: UUID
+    note: ReviewNote
 
 
 class Feed(Contract):
@@ -113,7 +114,7 @@ def create_receiver(engine: Engine, guard: Guard) -> FastAPI:
     @app.post("/api/receiver/quarantine/review")
     def review(body: Review, db: auth.Db, identity: Operator) -> Entry:
         try:
-            return guard.review(db, body.event_id)
+            return guard.review(db, body.event_id, body.note, identity.id)
         except ValueError:
             raise HTTPException(409, "REVIEW_UNAVAILABLE") from None
 

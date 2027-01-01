@@ -3,7 +3,7 @@ from pathlib import Path
 from sqlite3 import Connection
 
 from sqlalchemy import URL, Engine, MetaData, create_engine, event
-from sqlalchemy.pool import ConnectionPoolEntry
+from sqlalchemy.pool import ConnectionPoolEntry, NullPool
 
 from .models import Base
 
@@ -14,8 +14,14 @@ def database_url() -> URL:
     )
 
 
-def open_database(url: URL, *, journal_path: Path | None = None) -> Engine:
-    engine = create_engine(url, connect_args={"uri": True} if journal_path else {})
+def open_database(
+    url: URL, *, journal_path: Path | None = None, short_lived: bool = False
+) -> Engine:
+    engine = create_engine(
+        url,
+        connect_args={"uri": True} if journal_path else {},
+        poolclass=NullPool if short_lived else None,
+    )
     records = Base.metadata.tables["audit_records"]
     if journal_path is not None:
         if not url.database or journal_path.resolve() == Path(url.database).resolve():

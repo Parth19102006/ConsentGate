@@ -1,12 +1,15 @@
 import json
 from pathlib import Path
 from secrets import token_bytes, token_urlsafe
+from tempfile import TemporaryDirectory
 from time import time
 from uuid import uuid4
 
 import httpx
 import pytest
 from demo.dashboard import serve
+from demo.receiver import Receiver
+from fastapi import HTTPException
 from sqlalchemy import URL, delete
 from sqlalchemy.orm import Session
 
@@ -112,9 +115,15 @@ def test_independent_manifest_projection_and_audit(tmp_path: Path) -> None:
         assert not projection and entry.event.reason == Reason.ENVELOPE_INVALID
         assert entry.context.receipt is not None and not entry.context.receipt.verified
         with db.begin():
-            guard.review(db, row.event_id)
+            reviewed = guard.review(
+                db, row.event_id, "Outside approved scope", "operator"
+            )
+            receipt = reviewed.context.receipt
+            assert receipt is not None and receipt.review_of == row.event_id
+            assert receipt.note == "Outside approved scope"
+            assert receipt.resolution == "kept_withheld" and receipt.reviewer_id
         with pytest.raises(ValueError), db.begin():
-            guard.review(db, row.event_id)
+            guard.review(db, row.event_id, "Manifest needs review", "operator")
         with db.begin():
             db.execute(delete(AuditRecord).where(AuditRecord.sequence == 1))
         with pytest.raises(AuditFailure):
@@ -123,6 +132,41 @@ def test_independent_manifest_projection_and_audit(tmp_path: Path) -> None:
     for file in tmp_path.glob("*.db"):
         assert b"Synthetic marker" not in file.read_bytes()
         assert b"pending" not in file.read_bytes()
+
+
+def test_receiver_worker_shutdown_and_restart(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for _ in range(3):
+        with TemporaryDirectory(dir=tmp_path) as directory:
+            operator = token_urlsafe(32)
+            bridge = Receiver(Path(directory), operator, token_bytes(32))
+            try:
+                login = bridge.call("/api/receiver/login", {"token": operator})
+                assert login.status_code == 200
+                token = "Bearer " + json.loads(bytes(login.body))["access_token"]
+                worker = bridge.process
+                assert worker is not None
+                worker.kill()
+                worker.wait(timeout=5)
+                with pytest.raises(HTTPException) as fault:
+                    bridge.call("/api/receiver/events", authorization=token)
+                assert fault.value.status_code == 503 and bridge.process is None
+                with monkeypatch.context() as patch:
+                    patch.setattr("demo.receiver.CALL_TIMEOUT", 0.0)
+                    with pytest.raises(HTTPException) as timeout:
+                        bridge.call("/api/receiver/events", authorization=token)
+                    assert timeout.value.status_code == 503 and bridge.process is None
+                assert (
+                    bridge.call("/api/receiver/events", authorization=token).status_code
+                    == 200
+                )
+                worker = bridge.process
+                assert worker is not None
+            finally:
+                bridge.close()
+            assert worker.returncode == 0
+        assert not Path(directory).exists()
 
 
 def test_receiver_role_isolation_and_validation() -> None:
@@ -140,6 +184,27 @@ def test_receiver_role_isolation_and_validation() -> None:
 
         sender = login("auth/login", admin)
         operator = login("receiver/login", receiver)
+        review = {"event_id": str(uuid4()), "note": "Outside approved scope"}
+        assert (
+            client.post(
+                "receiver/quarantine/review", headers=sender, json=review
+            ).status_code
+            == 401
+        )
+        assert (
+            client.post(
+                "receiver/quarantine/review",
+                headers=operator,
+                json={**review, "note": "Synthetic marker"},
+            ).status_code
+            == 422
+        )
+        assert (
+            client.post(
+                "receiver/quarantine/review", headers=operator, json=review
+            ).status_code
+            == 409
+        )
         assert client.get("receiver/events", headers=sender).status_code == 401
         assert client.get("demo/state", headers=operator).status_code == 401
         assert (
@@ -190,3 +255,15 @@ def test_receiver_role_isolation_and_validation() -> None:
             client.post("receiver/logout", headers=operator, json={}).status_code == 204
         )
         assert client.get("receiver/events", headers=operator).status_code == 401
+        operator = login("receiver/login", receiver)
+        assert (
+            client.post(
+                "demo/reset",
+                headers=sender,
+                json={"confirm": "fresh synthetic session"},
+            ).status_code
+            == 200
+        )
+        assert client.get("receiver/events", headers=operator).status_code == 401
+        operator = login("receiver/login", receiver)
+        assert client.get("receiver/manifests", headers=operator).json() == []

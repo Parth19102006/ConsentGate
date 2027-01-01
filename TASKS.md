@@ -80,4 +80,6 @@
 - [x] Record redacted receipts and review events in the receiver chain. Link authenticated transfers by ID.
 - [x] Demonstrate acceptance, quarantine, missing envelope and replay rejection, and verify both chains through the [browser workflow](demo/README.md#p8-receiver-workspace).
 - [x] Run regressions, dependency checks, migration and build. Record screenshots. Defer optional AI.
+- [x] Verify graceful receiver shutdown, timeout and restart, reset and temporary database cleanup.
+- [x] Verify authenticated quarantine notes and resolution, redacted export, stale recovery and separate sender and receiver outcomes.
 - [ ] Mario independently verifies P8. Obtain separate approval for any subsequent phase.

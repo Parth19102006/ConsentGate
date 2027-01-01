@@ -31,6 +31,7 @@ from alembic import command
 
 LIMIT = 65536
 MAX_RESULT = 2 * 1024 * 1024
+CALL_TIMEOUT = 10.0
 PREFIX = "/api/receiver/"
 
 
@@ -49,7 +50,9 @@ class Call(Contract):
 
 
 async def worker(settings: Settings) -> None:
-    engine = open_database(URL.create("sqlite", database=settings.database))
+    engine = open_database(
+        URL.create("sqlite", database=settings.database), short_lived=True
+    )
     try:
         guard = service.Guard(
             Journal(Path(settings.checkpoint), bytes.fromhex(settings.audit_key)),
@@ -99,7 +102,7 @@ class Receiver:
         config = Config(str(ROOT / "backend/alembic.ini"))
         config.attributes["database_url"] = url
         command.upgrade(config, "head")
-        engine = open_database(url)
+        engine = open_database(url, short_lived=True)
         try:
             with Session(engine) as db, db.begin():
                 db.add(
@@ -116,19 +119,37 @@ class Receiver:
         finally:
             engine.dispose()
 
+    def stop(self, *, abort: bool) -> None:
+        process = self.process
+        if process is None:
+            return
+        if abort:
+            process.kill()
+        elif process.stdin:
+            # EOF lets the worker leave its client context and dispose its engine.
+            process.stdin.close()
+        try:
+            code = process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            code = process.wait(timeout=5)
+        finally:
+            if process.stdin:
+                process.stdin.close()
+            if process.stdout:
+                process.stdout.close()
+            self.process = None
+        if code and not abort:
+            raise RuntimeError("Receiver did not shut down cleanly")
+
     def close(self) -> None:
         with self.lock:
-            if self.process:
-                self.process.kill()
-                self.process.wait()
-                if self.process.stdin:
-                    self.process.stdin.close()
-                if self.process.stdout:
-                    self.process.stdout.close()
-                self.process = None
-            self.pipe.shutdown()
+            try:
+                self.stop(abort=False)
+            finally:
+                self.pipe.shutdown()
 
-    def exchange(self, message: bytes) -> Response:
+    def start(self) -> bytes:
         if self.process is None:
             env = {
                 k: os.environ[k] for k in ("SystemRoot", "WINDIR") if k in os.environ
@@ -147,10 +168,12 @@ class Receiver:
                 audit_key=self.audit_key.hex(),
                 exchange_key=self.key.hex(),
             )
-            if self.process.stdin is None:
-                raise OSError("Receiver pipe unavailable")
-            self.process.stdin.write(settings.model_dump_json().encode() + b"\n")
-        source, sink = self.process.stdin, self.process.stdout
+            return settings.model_dump_json().encode() + b"\n"
+        return b""
+
+    @staticmethod
+    def exchange(process: subprocess.Popen[bytes], message: bytes) -> Response:
+        source, sink = process.stdin, process.stdout
         if source is None or sink is None:
             raise OSError("Receiver pipe unavailable")
         source.write(message + b"\n")
@@ -178,10 +201,13 @@ class Receiver:
             raise HTTPException(413, "RECEIVER_LIMIT")
         with self.lock:
             try:
-                return self.pipe.submit(self.exchange, message).result(timeout=10)
+                prefix = self.start()
+                if self.process is None:
+                    raise OSError("Receiver process unavailable")
+                reply = self.pipe.submit(self.exchange, self.process, prefix + message)
+                return reply.result(timeout=CALL_TIMEOUT)
             except OSError, ValueError, RuntimeError:
-                if self.process:
-                    self.process.kill()
+                self.stop(abort=True)
                 raise HTTPException(503, "RECEIVER_UNAVAILABLE") from None
 
     def deliver(self, header: str, payload: dict[str, object]) -> service.Entry:

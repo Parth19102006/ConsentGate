@@ -216,6 +216,14 @@ with (
         page.get_by_label("Receiver credential").fill(receiver)
         btn("Sign in as receiver").click()
         link("Manifest").click()
+        page.route(
+            "**/api/receiver/events", lambda route: route.fulfill(status=503), times=1
+        )
+        btn("Refresh receiver").click()
+        wait("Receiver data may be stale. Refresh before continuing.")
+        expect(btn("Validate and save draft")).to_be_disabled()
+        btn("Refresh receiver").click()
+        expect(btn("Validate and save draft")).to_be_enabled()
         for version in (1, 2):
             if version == 2:
                 page.get_by_role("checkbox", name="loan_status").uncheck()
@@ -241,6 +249,9 @@ with (
         btn("Test missing envelope").click()
         wait("rejected")
         expect(page.locator(".result")).to_contain_text("ENVELOPE_INVALID")
+        expect(page.locator(".result")).to_contain_text("Sender HTTP 200")
+        expect(page.locator(".result")).not_to_contain_text("Allowed")
+        wait("No fields accepted by the receiver.")
         btn("Test replay").click()
         wait("Second delivery rejected · REPLAY_DETECTED")
         link("View receiver receipts →").click()
@@ -250,14 +261,27 @@ with (
         expect(
             page.locator("article:visible").filter(has_text=transfer_id)
         ).to_contain_text("loan_status")
-        snap("quarantine")
-        page.locator("article:visible").filter(has_text=transfer_id).get_by_role(
-            "button", name="Mark reviewed"
-        ).click()
+        quarantine = page.locator("article:visible").filter(has_text=transfer_id)
+        resolve = quarantine.get_by_role("button", name="Keep withheld and resolve")
+        expect(resolve).to_be_disabled()
+        quarantine.get_by_label("Review note").select_option("Outside approved scope")
+        resolve.click()
         wait("Review recorded. Withheld fields remain withheld.")
+        expect(quarantine).to_contain_text("Kept withheld · Outside approved scope")
+        snap("quarantine")
         link("Receiver audit").click()
         btn("Verify receiver audit").click()
         wait("Receiver audit verified through entry 6.")
+        page.get_by_label("Status").select_option("reviewed")
+        page.locator("summary:visible").click()
+        expect(page.locator("details")).to_contain_text("Outside approved scope")
+        with page.expect_download() as review_export:
+            btn("Export receiver audit").click()
+        review = json.loads(review_export.value.path().read_text(encoding="utf-8"))
+        receipt = review["items"][0]["context"]["receipt"]
+        assert receipt["note"] == "Outside approved scope"
+        assert receipt["resolution"] == "kept_withheld" and receipt["reviewer_id"]
+        snap("reviewed")
         page.get_by_label("Status").select_option("rejected")
         expect(page.locator("details")).to_have_count(2)
         with page.expect_download() as exported:

@@ -7,7 +7,15 @@ from sqlalchemy import Table, delete, func, select
 from sqlalchemy.orm import Session
 
 from ..contracts import FieldDecision, Reason, TransferEvent
-from ..gateway.audit import AuditFailure, Entry, Head, Journal, Receipt, TransferContext
+from ..gateway.audit import (
+    AuditFailure,
+    Entry,
+    Head,
+    Journal,
+    Receipt,
+    ReviewNote,
+    TransferContext,
+)
 from ..gateway.envelope import RECEIVER, SENDER, Envelope, Exchange
 from ..models import Replay
 from .manifest import Revision, history
@@ -145,7 +153,9 @@ class Guard:
             entry = self.journal.append(db, store, head, event, context)
         return entry, projection
 
-    def review(self, db: Session, event_id: UUID) -> Entry:
+    def review(
+        self, db: Session, event_id: UUID, note: ReviewNote, reviewer: str
+    ) -> Entry:
         with self.journal.locked_head(RECEIVER) as (store, head):
             self.journal.verify(db, head)
             rows = records(db, head)
@@ -168,6 +178,9 @@ class Guard:
                         verified=True,
                         manifest_version=original.context.receipt.manifest_version,
                         review_of=event_id,
+                        note=note,
+                        resolution="kept_withheld",
+                        reviewer_id=self.journal.pseudonym("reviewer", reviewer),
                     )
                 }
             )

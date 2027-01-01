@@ -260,6 +260,13 @@ def dashboard(
                     payload = mapping(decode(response.content, 65536))
                     transfer_id = response.headers["X-Transfer-ID"]
                     if action in ("deliver", "invalid", "replay"):
+                        # A failed handoff must not leave the previous approval visible.
+                        transfer = Result(
+                            status=200,
+                            transfer_id=transfer_id,
+                            fields=[],
+                            receiver_status="unconfirmed",
+                        )
                         header = (
                             response.headers["X-Transfer-Envelope"]
                             if action != "invalid"

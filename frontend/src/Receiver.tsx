@@ -36,6 +36,9 @@ interface Entry extends Event {
     verified: boolean;
     manifest_version: number | null;
     review_of: string | null;
+    note?: string;
+    resolution?: "kept_withheld";
+    reviewer_id?: string;
   }};
 }
 interface Head { sequence: number; current_hash: string; chain_id: string }
@@ -88,13 +91,26 @@ function ManifestEditor({ versions, busy, save, publish }: {
   </>;
 }
 
-function Incoming({ items, review, busy }: { items: Entry[]; review?: (id: string) => void; busy: boolean }) {
-  const reviewed = new Set(items.map(entry => receipt(entry).review_of));
+function ReviewForm({ busy, save }: { busy: boolean; save: (note: string) => void }) {
+  const [note, setNote] = useState("");
+  return <div className="actions">
+    <label>Review note <select value={note} disabled={busy} onChange={e => setNote(e.target.value)}>
+      <option value="">Choose a reason</option>
+      <option>Outside approved scope</option>
+      <option>Sender policy needs review</option>
+      <option>Manifest needs review</option>
+    </select></label>
+    <button disabled={busy || !note} onClick={() => save(note)}>Keep withheld and resolve</button>
+  </div>;
+}
+
+function Incoming({ items, review, busy }: { items: Entry[]; review?: (id: string, note: string) => void; busy: boolean }) {
   const entries = items.filter(entry => review ? receipt(entry).status === "quarantined" : receipt(entry).status !== "reviewed");
   return <Panel title={review ? "Withheld fields" : "Incoming transfers"}>
     {!entries.length && <p>{review ? "No quarantined fields." : "No incoming transfers."}</p>}
     {entries.map(entry => {
       const r = receipt(entry);
+      const resolution = items.find(item => receipt(item).review_of === entry.event_id);
       const event = entry.event;
       const paths = (action: string) => event.fields.filter(f => f.action === action).map(f => field(f.path));
       return <article className="rule" key={entry.event_id}>
@@ -108,10 +124,9 @@ function Incoming({ items, review, busy }: { items: Entry[]; review?: (id: strin
           <div><h3>Accepted paths</h3>{paths("allow").length ? <Fields names={paths("allow")} /> : "None"}</div>
           <div><h3>Withheld paths</h3>{paths("strip").length ? <Fields names={paths("strip")} /> : "None"}</div>
         </div>
-        {review && <div className="actions">
-          {reviewed.has(entry.event_id) ? <Badge value="reviewed" /> :
-            <button disabled={busy} onClick={() => review(entry.event_id)}>Mark reviewed</button>}
-        </div>}
+        {resolution ? <p><Badge value="reviewed" /> · Kept withheld · {receipt(resolution).note}
+          {" · "}{new Date(resolution.recorded_at).toLocaleString()}</p> :
+          review && <ReviewForm busy={busy} save={note => review(entry.event_id, note)} />}
       </article>;
     })}
   </Panel>;
@@ -143,6 +158,10 @@ function Audit({ feed, busy, verify }: { feed: Feed; busy: boolean; verify: () =
     {items.map(entry => <details key={entry.event_id}>
       <summary>#{entry.sequence} · {entry.event.reason} <Badge value={receipt(entry).status} /></summary>
       <p>Event {entry.event_id}</p>
+      {receipt(entry).review_of && <>
+        <p>Review of {receipt(entry).review_of} · Kept withheld · {receipt(entry).note}</p>
+        <p>Reviewer {receipt(entry).reviewer_id}</p>
+      </>}
       {receipt(entry).verified && <p>Transfer {entry.event.transfer_id}</p>}
       <p>Previous {entry.previous_hash}</p><p>Hash {entry.current_hash}</p>
     </details>)}
@@ -280,8 +299,8 @@ export function Receiver({ active }: { active: boolean }) {
           return "Published manifest v" + version + ".";
         })} />}
       {page === "incoming" && <Incoming items={feed.items} busy={disabled} />}
-      {page === "quarantine" && <Incoming items={feed.items} busy={disabled} review={event_id => void refresh(token, async () => {
-        await api("quarantine/review", token, {event_id});
+      {page === "quarantine" && <Incoming items={feed.items} busy={disabled} review={(event_id, note) => void refresh(token, async () => {
+        await api("quarantine/review", token, {event_id, note});
         return "Review recorded. Withheld fields remain withheld.";
       })} />}
       {page === "audit" && <Audit feed={feed} busy={disabled} verify={() => void refresh(token, async () => {

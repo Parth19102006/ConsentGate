@@ -24,11 +24,25 @@ class AuditFailure(Exception):
     """Reject release when durable evidence cannot be established."""
 
 
+ReviewNote = Literal[
+    "Outside approved scope", "Sender policy needs review", "Manifest needs review"
+]
+
+
 class Receipt(Contract):
     status: Literal["accepted", "quarantined", "rejected", "reviewed"]
     manifest_version: int | None
     verified: bool
     review_of: UUID | None = None
+    note: ReviewNote | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    resolution: Literal["kept_withheld"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    reviewer_id: UUID | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class TransferContext(Contract):

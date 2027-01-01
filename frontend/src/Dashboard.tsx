@@ -543,11 +543,15 @@ export function Dashboard({ status }: { status: string }) {
             <button className="secondary" disabled={disabled || data.policy.status !== "published"} onClick={() => action("invalid")}>Test missing envelope</button>
             <button className="secondary" disabled={disabled || data.policy.status !== "published"} onClick={() => action("replay")}>Test replay</button>
           </div>
-          {data.transfer && <div className="result">
-            <h3>HTTP {data.transfer.status} · {data.transfer.reason ?? "Allowed"}</h3>
-            {data.transfer.receiver_status && <p>Receiver <Badge value={data.transfer.receiver_status} /> · {data.transfer.receiver_reason}</p>}
+          {stale && <p>Refresh to confirm the latest transfer result.</p>}
+          {!stale && data.transfer && <div className="result">
+            <h3>{data.transfer.receiver_status ? "Sender HTTP 200 · Handoff attempted" : "HTTP " + data.transfer.status + " · " + (data.transfer.reason ?? "Allowed")}</h3>
+            {data.transfer.receiver_status && <p>Receiver <Badge value={data.transfer.receiver_status} />
+              {data.transfer.receiver_reason && " · " + data.transfer.receiver_reason}</p>}
             {data.transfer.replay_reason && <p>Second delivery rejected · {data.transfer.replay_reason}</p>}
-            {data.transfer.fields.length ? <Fields names={data.transfer.fields} /> : <p>No fields released.</p>}
+            {data.transfer.fields.length ? <Fields names={data.transfer.fields} /> :
+              <p>{data.transfer.receiver_status === "unconfirmed" ? "Delivery could not be confirmed." :
+                data.transfer.receiver_status ? "No fields accepted by the receiver." : "No fields released."}</p>}
             {data.transfer.transfer_id && <p>Transfer {data.transfer.transfer_id}</p>}
           </div>}
           <div className="actions"><a className="link" href="#proof">Re-scan & verify →</a>
