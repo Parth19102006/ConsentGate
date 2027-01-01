@@ -72,4 +72,12 @@
 - [x] Complete the section 6 corrections for scoped metrics, coverage, field evidence, policy preview and versions, grant history, decline and independent portal access.
 - [x] Verify field counts, redacted export, historical proof, stale recovery, fresh baseline and confirmed reset with a second browser walkthrough.
 - [x] Apply patched frontend dependency pins and verify both audit scopes, clean install, build and browser walkthrough.
-- [ ] Mario independently verifies P7. Obtain separate authorization before any subsequent phase.
+- [x] Mario independently verified and accepted P7 at e200de52b2573d800cb46801a3aed3a3bbe10e46. Record Parth's conditional release for P8 only.
+
+## P8 review
+
+- [x] Authenticate the scoped envelope and enforce expiry, replay limits and the independent receiver manifest.
+- [x] Record redacted receipts and review events in the receiver chain. Link authenticated transfers by ID.
+- [x] Demonstrate acceptance, quarantine, missing envelope and replay rejection, and verify both chains through the [browser workflow](demo/README.md#p8-receiver-workspace).
+- [x] Run regressions, dependency checks, migration and build. Record screenshots. Defer optional AI.
+- [ ] Mario independently verifies P8. Obtain separate approval for any subsequent phase.

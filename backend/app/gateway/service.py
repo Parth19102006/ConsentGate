@@ -3,7 +3,7 @@
 import re
 import sqlite3
 from dataclasses import dataclass
-from time import monotonic
+from time import monotonic, time
 from uuid import UUID, uuid4
 
 import httpx
@@ -30,6 +30,7 @@ from ..models import Credential
 from ..scanner.comparator import PathRedactor
 from ..scanner.json_data import InvalidData
 from .audit import AuditFailure, Journal, TransferContext
+from .envelope import Exchange
 from .projection import project
 from .proxy import ORIGIN, FetchedLoan, PrivateTransport, fetch
 
@@ -73,6 +74,8 @@ class Gateway:
         journal: Journal,
         token: str,
         transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        exchange: Exchange | None = None,
     ):
         if not re.fullmatch(r"[A-Za-z0-9_-]{43}", token):
             raise ValueError("Missing private upstream credential")
@@ -80,6 +83,7 @@ class Gateway:
         self._token = token
         self.transport = transport or PrivateTransport(token)
         self.redactor = PathRedactor()
+        self.exchange = exchange
 
     async def transfer(self, request: Request, target: DecisionRequest) -> Response:
         engine: Engine = request.app.state.engine
@@ -211,7 +215,14 @@ class Gateway:
                 {"code": result.reason.value, "trace_id": str(event.request_id)},
                 status_code=code,
             )
-        return JSONResponse(payload, headers={"X-Transfer-ID": str(transfer_id)})
+        headers = {"X-Transfer-ID": str(transfer_id)}
+        if self.exchange is not None:
+            if event.policy_version is None:
+                raise AuditFailure("Missing policy version")
+            headers["X-Transfer-Envelope"] = self.exchange.sign(
+                transfer_id, event.policy_version, payload, int(time())
+            )
+        return JSONResponse(payload, headers=headers)
 
 
 @router.get("/gateway/loans/{subject_ref}")

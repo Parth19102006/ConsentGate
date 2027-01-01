@@ -1,7 +1,7 @@
 import { request, type Grant } from "./consent";
 
 export type Path = (string | null)[];
-export type Action = "baseline" | "transfer" | "marketing" | "rescan";
+export type Action = "baseline" | "transfer" | "marketing" | "rescan" | "deliver" | "invalid" | "replay";
 
 export interface Policy {
   id: string;
@@ -62,7 +62,10 @@ export interface Snapshot {
     resolved: Difference[]; persists: Difference[]; new: Difference[];
     transfer_id?: string; policy_version: number; consent_version?: number;
   };
-  transfer: null | { status: number; fields: string[]; reason: string | null; transfer_id: string | null };
+  transfer: null | {
+    status: number; fields: string[]; reason: string | null; transfer_id: string | null;
+    receiver_status: string | null; receiver_reason: string | null; replay_reason: string | null;
+  };
 }
 
 export interface Event {

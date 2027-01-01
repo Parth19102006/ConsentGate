@@ -52,6 +52,10 @@
 .dashboard .menu { display: none; }
 .dashboard .link { display: inline-block; margin-top: 16px; color: var(--blue); font-weight: 600; }
 .dashboard .link:hover { text-decoration: underline; }
+.receiver-tabs { gap: 5px; border-bottom: 1px solid var(--line); }
+.receiver-tabs a { padding: 10px 14px; font-weight: 600; color: var(--muted); border-bottom: 3px solid transparent; }
+.receiver-tabs a[aria-current], .receiver-tabs a:hover { color: var(--blue); border-bottom-color: var(--blue); }
+.dashboard fieldset .row { cursor: pointer; }
 .dashboard select, .dashboard input[type=password] { background: white; border: 1px solid #b4c2d1; border-radius: 8px; padding: 9px; }
 .dashboard input[type=checkbox] { width: 18px; height: 18px; vertical-align: middle; accent-color: var(--blue); margin-right: 6px; }
 .login { max-width: 440px; }

@@ -110,7 +110,7 @@ Mario independently verified the exact export of 56ac49b29ddfd5d1a3dc154ea03584f
 
 ## P7 — Sender dashboard
 
-**AWAITING VERIFICATION** by Mario on feat/dashboard. Parth released P7 on 31 December at 16:58 IST.
+**ACCEPTED** by Mario on feat/dashboard. Parth released P7 on 31 December at 16:58 IST.
 
 - The [launcher](demo/dashboard.py) enables the local demo only. It uses separate admin and subject sessions, server-held scanner and partner credentials, the approved case, a temporary database and a separate checkpoint. The [dashboard](frontend/src/Dashboard.tsx) and [typed client](frontend/src/sender.ts) connect seven admin views and the existing portal. The overview uses recent verified events separately from the filtered page.
 - The [browser test](frontend/tests/dashboard_browser.py) passed in headless Chromium with desktop and mobile layouts. The [guide](demo/README.md#p7-sender-dashboard) links screenshots. The transfer returned only name and loan_status. Marketing and the next call after withdrawal returned HTTP 403. The re-scan resolved 3/3 with zero persistent or new findings. Audit verification reached entry three before withdrawal. Two extra denials exercised pagination. Browser storage was empty and no page errors occurred.
@@ -129,4 +129,15 @@ Mario requested corrections at 01da3d283d8428ca317150729a005f8e9d7ce546. The [da
 
 The npm audit of 5745626900f8dca750390586d9b7294ae39261c2 reported 10 moderate findings and one critical finding, including [GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7). The [frontend manifest](frontend/package.json) now pins Vite 8.4.6, Vitest 4.1.12, ESLint 10.17.0 and typescript-eslint 8.79.0. npm regenerated the [lockfile](frontend/package-lock.json) with minimatch 11.0.31.
 
-Node 24.15.0 and npm 11.12.1 passed a clean npm ci, full npm audit and npm audit --omit=dev. Both audits reported zero vulnerabilities. Lint, type checking, all seven Vitest cases, the production build and the [two-session Chromium walkthrough](frontend/tests/dashboard_browser.py) passed. P7 awaits independent review.
+Node 24.15.0 and npm 11.12.1 passed a clean npm ci, full npm audit and npm audit --omit=dev. Both audits reported zero vulnerabilities. Lint, type checking, all seven Vitest cases, the production build and the [two-session Chromium walkthrough](frontend/tests/dashboard_browser.py) passed.
+
+Mario independently verified the exact archive of e200de52b2573d800cb46801a3aed3a3bbe10e46. The 203 backend and seven frontend tests, lint, formatting, types, migrations, build, both npm audits and desktop/mobile browser walkthroughs passed. Parth authorized P8 on 1 January at 11:22 IST conditional on that verification.
+
+## P8 — Receiver guard and linked evidence
+
+**AWAITING VERIFICATION** by Mario on feat/proof-receiver.
+
+- The [gateway](backend/app/gateway/service.py) issues an optional [envelope](backend/app/gateway/envelope.py) after the sender commits its decision. The [receiver process](demo/receiver.py) owns a separate database, operator session, journal and checkpoint. The [guard](backend/app/receiver/guard.py) verifies the metadata, payload and expiry before applying the [manifest](backend/app/receiver/manifest.py). Migration 0007 adds scoped manifests and replay claims.
+- The [receiver workspace](frontend/src/Receiver.tsx) supports validation, draft publication, version history, incoming transfers, quarantine review, independent verification and filtered audit export. The [browser walkthrough](frontend/tests/dashboard_browser.py) passed both sender sessions and a receiver handoff. Manifest v1 accepted both fields. Manifest v2 withheld loan_status. Missing envelope and replay were rejected. Sender sequence seven and receiver sequence six verified before withdrawal. The [screenshots](docs/p8/) and [instructions](demo/README.md#p8-receiver-workspace) document the run.
+- Local checks passed for 206 pytest cases including [receiver regressions](backend/tests/test_receiver.py), seven Vitest cases, Ruff, strict Pyright, pip check, Alembic, ESLint, TypeScript and Vite. Clean npm ci and full and production npm audits reported zero vulnerabilities. The first browser run timed out with a worker per request. The persistent worker and event-specific selectors passed the rerun.
+- The demo supports one synthetic lending scope, a 30-second validity window, 256 live replay claims and 512 receiver audit entries per workspace. The shared HMAC key authenticates transfers between the two parties. Either holder can sign. The demo runs under one local operator account. Optional AI is deferred. No P9 release.

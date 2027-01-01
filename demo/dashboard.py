@@ -18,6 +18,7 @@ from backend.app.contracts import Contract, FieldPath, Reason
 from backend.app.db import open_database
 from backend.app.gateway import feed
 from backend.app.gateway.audit import Entry, Journal
+from backend.app.gateway.envelope import Exchange
 from backend.app.gateway.proxy import PrivateTransport
 from backend.app.gateway.service import Gateway
 from backend.app.main import create_app
@@ -32,9 +33,11 @@ from backend.app.models import (
 )
 from backend.app.proof import Observation, ProofSession, summarize
 from backend.app.scanner.cases import Cases
+from backend.app.scanner.json_data import decode, mapping
 from backend.app.scanner.openapi import parse_spec
 from demo.control import provision
 from demo.lending_api import DEMO
+from demo.receiver import Receiver
 from demo.runner import ROOT, loopback_server
 from demo.seed import ORGANIZATION
 from fastapi import FastAPI, HTTPException, Request
@@ -54,6 +57,9 @@ class Result(Contract):
     fields: list[str]
     reason: Reason | None = None
     transfer_id: str | None = None
+    receiver_status: str | None = None
+    receiver_reason: Reason | None = None
+    replay_reason: Reason | None = None
 
 
 class FindingView(Contract):
@@ -105,7 +111,9 @@ class Snapshot(Contract):
 
 
 class Action(Contract):
-    action: Literal["baseline", "transfer", "marketing", "rescan"]
+    action: Literal[
+        "baseline", "transfer", "marketing", "rescan", "deliver", "invalid", "replay"
+    ]
     case: Literal["leaky"] = "leaky"
     spec_sha256: str | None = None
 
@@ -114,7 +122,9 @@ class Reset(Contract):
     confirm: Literal["fresh synthetic session"]
 
 
-def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) -> None:
+def dashboard(
+    app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str, receiver: Receiver
+) -> None:
     lock = Lock()
     baseline: Observation | None = None
     proof_report: dict[str, object] | None = None
@@ -247,10 +257,43 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
                 )
                 if response.status_code == 200:
                     # Display the delivered field names only.
+                    payload = mapping(decode(response.content, 65536))
+                    transfer_id = response.headers["X-Transfer-ID"]
+                    if action in ("deliver", "invalid", "replay"):
+                        header = (
+                            response.headers["X-Transfer-Envelope"]
+                            if action != "invalid"
+                            else ""
+                        )
+                        entry = receiver.deliver(header, payload)
+                        receipt = entry.context.receipt
+                        if not receipt or (
+                            receipt.verified
+                            and str(entry.event.transfer_id) != transfer_id
+                        ):
+                            raise HTTPException(503, "RECEIVER_UNAVAILABLE")
+                        replay = (
+                            receiver.deliver(header, payload)
+                            if action == "replay"
+                            else None
+                        )
+                        transfer = Result(
+                            status=200,
+                            transfer_id=transfer_id,
+                            fields=sorted(
+                                f.path[0]
+                                for f in entry.event.fields
+                                if f.action == "allow" and f.path[0]
+                            ),
+                            receiver_status=receipt.status,
+                            receiver_reason=entry.event.reason,
+                            replay_reason=replay.event.reason if replay else None,
+                        )
+                        return
                     transfer = Result(
                         status=200,
-                        fields=sorted(response.json()),
-                        transfer_id=response.headers["X-Transfer-ID"],
+                        fields=sorted(payload),
+                        transfer_id=transfer_id,
                     )
                 elif response.status_code in (403, 502):
                     transfer = Result(
@@ -308,7 +351,7 @@ def dashboard(app: FastAPI, gateway: Gateway, tokens: dict[str, str], pin: str) 
 
 
 @contextmanager
-def workspace(admin: str, subject: str) -> Generator[FastAPI]:
+def workspace(admin: str, subject: str, receiver_credential: str) -> Generator[FastAPI]:
     tokens = {
         "admin": admin,
         "subject": subject,
@@ -318,6 +361,8 @@ def workspace(admin: str, subject: str) -> Generator[FastAPI]:
     pin = sha256((DEMO / "fixtures/loans.json").read_bytes()).hexdigest()
     with TemporaryDirectory() as directory:
         root = Path(directory)
+        key = token_bytes(32)
+        receiver = Receiver(root, receiver_credential, key)
         url = URL.create("sqlite", database=str(root / "sender.sqlite3"))
         config = Config(str(ROOT / "backend/alembic.ini"))
         config.attributes["database_url"] = url
@@ -330,20 +375,30 @@ def workspace(admin: str, subject: str) -> Generator[FastAPI]:
             journal.initialize(ORGANIZATION)
             secret = token_urlsafe(32)
             gateway = Gateway(
-                journal, secret, PrivateTransport(secret, fixture_sha256=pin)
+                journal,
+                secret,
+                PrivateTransport(secret, fixture_sha256=pin),
+                exchange=Exchange(key),
             )
             app = create_app(engine, gateway)
-            dashboard(app, gateway, tokens, pin)
+            dashboard(app, gateway, tokens, pin, receiver)
+            receiver.mount(app)
             yield app
         finally:
+            receiver.close()
             engine.dispose()
 
 
 @contextmanager
-def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
+def serve(
+    admin: str, subject: str, *, ui: bool = True, receiver_credential: str | None = None
+) -> Generator[int]:
+    credential = receiver_credential or token_urlsafe(32)
+    if credential in (admin, subject):
+        raise ValueError("Receiver requires a distinct credential")
     # Retire whole workspaces. An in-flight request retains its original app.
     with ExitStack() as resources:
-        current = resources.enter_context(workspace(admin, subject))
+        current = resources.enter_context(workspace(admin, subject, credential))
         remaining = 3
         lock = Lock()
         app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -359,7 +414,7 @@ def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
                         raise HTTPException(403, "FORBIDDEN")
                 if not remaining:
                     raise HTTPException(409, "DEMO_LIMIT")
-                fresh = resources.enter_context(workspace(admin, subject))
+                fresh = resources.enter_context(workspace(admin, subject, credential))
                 fresh.state.port = current.state.port
                 current = fresh
                 remaining -= 1
@@ -384,6 +439,7 @@ def serve(admin: str, subject: str, *, ui: bool = True) -> Generator[int]:
 if __name__ == "__main__":
     admin = getpass("New admin credential (43 URL-safe characters): ")
     subject = getpass("New subject credential (43 URL-safe characters): ")
-    with serve(admin, subject) as port:
+    receiver_token = getpass("New receiver credential (43 URL-safe characters): ")
+    with serve(admin, subject, receiver_credential=receiver_token) as port:
         print(f"Open http://127.0.0.1:{port}/ in your browser.")
         input("Press Enter to end the demo and remove its temporary data. ")

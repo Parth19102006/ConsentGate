@@ -138,6 +138,21 @@ class AuditRecord(Base):
     body: Mapped[str]
 
 
+class ReceiverManifest(Base):
+    __tablename__ = "receiver_manifests"
+    organization_id: Mapped[str] = mapped_column(primary_key=True)
+    version: Mapped[int] = mapped_column(primary_key=True)
+    schema_body: Mapped[str]
+    published: Mapped[bool]
+
+
+class Replay(Base):
+    __tablename__ = "receiver_replays"
+    organization_id: Mapped[str] = mapped_column(primary_key=True)
+    transfer_id: Mapped[str] = mapped_column(primary_key=True)
+    expires_at: Mapped[int]
+
+
 class ScanRun(Base):
     __tablename__ = "scan_runs"
     __table_args__ = (CheckConstraint("stage IN ('raw', 'protected')"),)

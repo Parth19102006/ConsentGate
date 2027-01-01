@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ConsentPortal } from "./ConsentPortal";
+import { Receiver } from "./Receiver";
+import { Badge, Fields, Panel } from "./Panels";
 import { PortalError, signIn, signOut } from "./consent";
 import { field, label, loadDashboard, loadEvents, publish, run, verify,
   reset, versions, type Action, type Feed, type Snapshot, type Policy, type Shape, type Event } from "./sender";
@@ -13,10 +15,12 @@ const routes = {
   transfers: "Live Transfers",
   proof: "Proof & Audit",
   portal: "Consent portal",
+  receiver: "Receiver workspace",
 };
 type Page = keyof typeof routes;
 const pages = Object.keys(routes) as Page[];
 function currentPage(): Page {
+  if (location.hash.startsWith("#receiver/")) return "receiver";
   return pages.find(key => location.hash === "#" + key) ?? "overview";
 }
 
@@ -29,21 +33,8 @@ const icons: Record<Page, string> = {
   transfers: "M3 8h18l-4-4 M21 16H3l4 4",
   proof: "M5 2h10l4 4v16H5z M9 9h6 M9 13h6 M9 17h3",
   portal: "M4 3h13v18H4z M11 12h11l-3-3 M22 12l-3 3",
+  receiver: "M3 12h14l-4-4 M17 12l-4 4 M19 3h2v18h-2",
 };
-
-function Badge({ value }: { value: string }) {
-  const tone = ["deny", "revoked", "expired", "inactive"].includes(value) ? "red" :
-    ["clean", "allow", "active", "published", "verified", "resolved"].includes(value) ? "green" : "amber";
-  return <span className={"badge " + tone}>{label(value)}</span>;
-}
-
-function Panel({ title, children }: { title: string; children: ReactNode }) {
-  return <section className="card"><h2>{title}</h2>{children}</section>;
-}
-
-function Fields({ names }: { names: string[] }) {
-  return <div className="chips">{names.map(name => <code key={name}>{name}</code>)}</div>;
-}
 
 function Guide({ data }: { data: Snapshot }) {
   const events = data.recent.filter(item => item.sequence > data.since_sequence);
@@ -474,15 +465,18 @@ export function Dashboard({ status }: { status: string }) {
       <header>
         <h1 ref={heading} tabIndex={-1}>{routes[page]}</h1>
         <div className="actions"><span className="health">{status}</span>
-          {session && <><button className="secondary" disabled={busy} onClick={() => void refresh(session)}>Refresh</button>
+          {session && page !== "receiver" && <><button className="secondary" disabled={busy} onClick={() => void refresh(session)}>Refresh</button>
             <button className="secondary" disabled={busy} onClick={() => {
               clear();
               void signOut(session).catch(() => setMessage("Sign-out could not be confirmed."));
             }}>Sign out admin</button></>}
         </div>
       </header>
-      <p role="status" className={stale ? "warning" : "notice"}>{message}</p>
-      {!session && page !== "portal" && <form className="card login" onSubmit={login}>
+      <p role="status" className={stale ? "warning" : "notice"}>{page !== "receiver" && message}</p>
+      <div hidden={page !== "receiver"}>
+        <Receiver active={page === "receiver"} key={portalKey} />
+      </div>
+      {!session && page !== "portal" && page !== "receiver" && <form className="card login" onSubmit={login}>
         <h2>Sender sign-in</h2>
         <label>Admin credential<input name="token" type="password" required minLength={43} maxLength={43} autoComplete="off" /></label>
         <button disabled={busy}>Sign in as admin</button>
@@ -491,7 +485,7 @@ export function Dashboard({ status }: { status: string }) {
         <ConsentPortal key={portalKey} onChange={() => { if (session) void refresh(session); }} />
         {session && <a className="link" href="#transfers">Try transfer →</a>}
       </div>
-      {session && data && <div className="stack">
+      {session && data && page !== "receiver" && <div className="stack">
         {page === "overview" && <Overview data={data} startFresh={startFresh} disabled={disabled} />}
         {page === "scans" && <Panel title="Approved API">
           <div className="row"><code>{data.policy.method} {data.policy.route}</code><button disabled={disabled || !scopeSelected} onClick={() => action("baseline")}>Run baseline</button></div>
@@ -542,12 +536,22 @@ export function Dashboard({ status }: { status: string }) {
             <button disabled={disabled || data.policy.status !== "published"} onClick={() => action("transfer")}>Try transfer</button>
             <button className="secondary" disabled={disabled || data.policy.status !== "published"} onClick={() => action("marketing")}>Test wrong purpose</button>
           </div>
+          <h3>Receiver handoff</h3>
+          <p>Publish a receiver manifest first. Each test requests a fresh authorized transfer.</p>
+          <div className="actions">
+            <button disabled={disabled || data.policy.status !== "published"} onClick={() => action("deliver")}>Send to receiver</button>
+            <button className="secondary" disabled={disabled || data.policy.status !== "published"} onClick={() => action("invalid")}>Test missing envelope</button>
+            <button className="secondary" disabled={disabled || data.policy.status !== "published"} onClick={() => action("replay")}>Test replay</button>
+          </div>
           {data.transfer && <div className="result">
             <h3>HTTP {data.transfer.status} · {data.transfer.reason ?? "Allowed"}</h3>
+            {data.transfer.receiver_status && <p>Receiver <Badge value={data.transfer.receiver_status} /> · {data.transfer.receiver_reason}</p>}
+            {data.transfer.replay_reason && <p>Second delivery rejected · {data.transfer.replay_reason}</p>}
             {data.transfer.fields.length ? <Fields names={data.transfer.fields} /> : <p>No fields released.</p>}
             {data.transfer.transfer_id && <p>Transfer {data.transfer.transfer_id}</p>}
           </div>}
-          <a className="link" href="#proof">Re-scan & verify →</a>
+          <div className="actions"><a className="link" href="#proof">Re-scan & verify →</a>
+            <a className="link" href="#receiver/incoming">View receiver receipts →</a></div>
         </Panel>}
         {page === "proof" && <>
           <div className="actions"><button disabled={disabled || !data.findings.length || data.policy.status !== "published"} onClick={() => action("rescan")}>Re-scan</button>

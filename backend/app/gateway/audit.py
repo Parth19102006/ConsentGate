@@ -8,6 +8,7 @@ from contextlib import closing, contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from typing import Literal
 from uuid import UUID, uuid4
 
 from pydantic import Field
@@ -23,6 +24,13 @@ class AuditFailure(Exception):
     """Reject release when durable evidence cannot be established."""
 
 
+class Receipt(Contract):
+    status: Literal["accepted", "quarantined", "rejected", "reviewed"]
+    manifest_version: int | None
+    verified: bool
+    review_of: UUID | None = None
+
+
 class TransferContext(Contract):
     service_id: UUID
     subject_id: UUID | None
@@ -30,6 +38,9 @@ class TransferContext(Contract):
     policy_id: UUID | None
     operation_id: str
     path_scope: UUID
+    receipt: Receipt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     # Omit absent metadata to preserve canonical bytes for older entries.
     fixture_sha256: str | None = Field(
         default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda value: value is None

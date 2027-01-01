@@ -10,8 +10,11 @@ from playwright.sync_api import expect, sync_playwright
 
 base = Path(os.environ["CONSENTGATE_SCREENSHOTS"])
 base.mkdir(exist_ok=True, parents=True)
-admin, subject = token_urlsafe(32), token_urlsafe(32)
-with serve(admin, subject) as port, sync_playwright() as pw:
+admin, subject, receiver = (token_urlsafe(32) for _ in range(3))
+with (
+    serve(admin, subject, receiver_credential=receiver) as port,
+    sync_playwright() as pw,
+):
     browser = pw.chromium.launch(executable_path=os.getenv("CONSENTGATE_CHROMIUM"))
     try:
         page = browser.new_page(viewport={"width": 1440, "height": 1000})
@@ -37,6 +40,7 @@ with serve(admin, subject) as port, sync_playwright() as pw:
                 for s in (
                     admin,
                     subject,
+                    receiver,
                     "Demo Applicant B",
                     "ABCDE0000X",
                     "Synthetic review",
@@ -208,6 +212,67 @@ with serve(admin, subject) as port, sync_playwright() as pw:
         link("Proof & Audit").click()
         btn("Verify audit").click()
         wait("Audit verified through entry 3.")
+        link("Receiver workspace").click()
+        page.get_by_label("Receiver credential").fill(receiver)
+        btn("Sign in as receiver").click()
+        link("Manifest").click()
+        for version in (1, 2):
+            if version == 2:
+                page.get_by_role("checkbox", name="loan_status").uncheck()
+            btn("Validate and save draft").click()
+            wait("Validated and saved draft.")
+            expect(btn("Publish manifest")).to_be_disabled()
+            page.get_by_role(
+                "checkbox", name="I reviewed these required fields"
+            ).check()
+            btn("Publish manifest").click()
+            wait(f"Published manifest v{version}.")
+            snap(f"manifest-{version}")
+            link("Return to sender transfers →").click()
+            btn("Send to receiver").click()
+            wait("accepted" if version == 1 else "quarantined")
+            received = page.locator(".result code").all_text_contents()
+            assert received == (["loan_status", "name"] if version == 1 else ["name"])
+            if version == 1:
+                link("Receiver workspace").click()
+                link("Manifest").click()
+        transfer_id = page.locator(".result p").last.inner_text().split()[-1]
+        snap("handoff")
+        btn("Test missing envelope").click()
+        wait("rejected")
+        expect(page.locator(".result")).to_contain_text("ENVELOPE_INVALID")
+        btn("Test replay").click()
+        wait("Second delivery rejected · REPLAY_DETECTED")
+        link("View receiver receipts →").click()
+        expect(page.locator("article:visible")).to_have_count(5)
+        snap("incoming")
+        link("Quarantine").click()
+        expect(
+            page.locator("article:visible").filter(has_text=transfer_id)
+        ).to_contain_text("loan_status")
+        snap("quarantine")
+        page.locator("article:visible").filter(has_text=transfer_id).get_by_role(
+            "button", name="Mark reviewed"
+        ).click()
+        wait("Review recorded. Withheld fields remain withheld.")
+        link("Receiver audit").click()
+        btn("Verify receiver audit").click()
+        wait("Receiver audit verified through entry 6.")
+        page.get_by_label("Status").select_option("rejected")
+        expect(page.locator("details")).to_have_count(2)
+        with page.expect_download() as exported:
+            btn("Export receiver audit").click()
+        audit = json.loads(exported.value.path().read_text(encoding="utf-8"))
+        assert len(audit["items"]) == 2 and audit["head"]["sequence"] == 6
+        for marker in (admin, subject, receiver, "Demo Applicant B", "pending"):
+            assert marker not in str(audit)
+        snap("receiver-audit")
+        link("Receiver overview").click()
+        expect(page.locator(".metrics strong")).to_have_text(["1", "2", "2"])
+        snap("receiver")
+        link("Proof & Audit").click()
+        btn("Verify audit").click()
+        wait("Audit verified through entry 7.")
         link("Manage consent →").click()
         btn("Revoke consent").click()
         wait("Consent revoked.")
