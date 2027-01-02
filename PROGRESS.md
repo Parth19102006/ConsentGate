@@ -154,7 +154,7 @@ Mario verified the exact archive and roadmap, 207 backend and seven frontend tes
 
 ## P9 — Evaluation and local release
 
-**AWAITING VERIFICATION** by Mario on feat/release-evaluation. The corrected build requires renewed hosted verification.
+**VERIFIED** by Mario on feat/release-evaluation. Parth's final acceptance and release authorization remain pending.
 
 - The [launcher](demo/__main__.py), [measurement runner](demo/measure.py), [release fixtures](demo/fixtures/classification/release.json) and [browser capture](frontend/tests/recording.py) were introduced at 4989c3c8c77d6a8158d4ce95db23d6ad86e90fd6. A recording handoff returned HTTP 502 and a clean-archive smoke failed during timing. The corrected build c267db248ef032e9367bbaa6bdaa1f779882ac0a uses the shared [fixture reader](demo/loan_data.py) in the private worker and separates smoke from timing.
 - The [evaluation](docs/p9/report.md) records 9/9 unique paths across four complete cases, two incomplete cases and 81.8% F1 on 50 scored fields out of 60. The matched proof resolved 3/3. All six post-revocation requests were denied. The 24 paired measurements showed a median increase of 296.518 ms and p95 increase of 369.458 ms. [Raw aggregate results](docs/p9/measurements.json).
@@ -166,4 +166,12 @@ Mario verified the exact archive and roadmap, 207 backend and seven frontend tes
 
 The [receiver bridge](demo/receiver.py) now detaches a failed worker before reaping it and closing both pipes. A secondary broken pipe during abort preserves the original HTTP 503 response. Unexpected exits during ordinary shutdown still raise an error. The [regression](backend/tests/test_receiver.py) reproduced the close failure on Windows before the fix. Three repeated kill, timeout, restart and cleanup cycles passed afterward.
 
-A fresh staged export passed 210/210 pytest and 7/7 Vitest cases, pip check, Ruff lint and formatting, strict Pyright, Alembic, ESLint, TypeScript, Vite, the synthetic smoke and the two-session Chromium walkthrough. The Python pins were verified in the existing isolated environment. Clean npm ci, both npm audits and pip-audit reported zero known vulnerabilities. Linux and Docker are unavailable locally. The corrected revision awaits a hosted rerun and independent review.
+A fresh staged export passed 210/210 pytest and 7/7 Vitest cases, pip check, Ruff lint and formatting, strict Pyright, Alembic, ESLint, TypeScript, Vite, the synthetic smoke and the two-session Chromium walkthrough. The Python pins were verified in the existing isolated environment. Clean npm ci, both npm audits and pip-audit reported zero known vulnerabilities.
+
+### P9 independent verification
+
+Mario verified source 73e0c2f5085932d740401625e69bc2ccb0f9a5a5. The owner-authorized test branch qa/p9-compose-73e0c2f at 49a4671cb8562a93ea5f2875087ed21db5dd7eb8 was its direct child and added only .github/workflows/p9-quality.yml.
+
+- The [Linux regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661001) passed 210/210 backend and 7/7 frontend tests, including the previously failing receiver test. Lint, formatting, types, migration, build and pip check passed.
+- The [hosted quality run](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661083) passed the parent check, clean Compose build, integrated smoke, isolated sender checks, locked installs, audits, two Chromium walkthroughs, fresh smoke and synthetic measurements. The [report](docs/p9/report.md#corrected-build) records the results separately from earlier runs.
+- Mario's independent Windows archive passed 5/5 receiver tests and 210/210 backend tests using installed dependencies that were only partially pinned. The Linux cleanup failure is closed. Parth retains the final acceptance and release decisions.

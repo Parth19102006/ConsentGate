@@ -19,6 +19,8 @@ For the sender-only version, stop after withdrawal and use the remaining time to
 
 The sender removed all three undeclared fields in the matched replay. All six calls after withdrawal were denied. The receiver withheld loan status under its own manifest and rejected a duplicate transfer.
 
-The 60-field classifier evaluation yielded 81.8% F1 across 50 unambiguous examples. The local gateway median was 299 ms across 24 requests, including a fresh worker process on each call. The prior build passed Docker Compose. The receiver cleanup fix awaits a hosted rerun.
+The 60-field classifier evaluation yielded 81.8% F1 across 50 unambiguous examples. The local gateway median was 299 ms across 24 requests, including a fresh worker process on each call. The hosted Linux median was 79 ms across 24 requests. These results describe separate synthetic runs.
+
+Independent verification confirmed the receiver cleanup fix. All 210 backend and seven frontend tests passed on Linux, along with clean Docker Compose and two browser walkthroughs. Owner acceptance and release authorization remain pending.
 
 [Evidence and workload](report.md) · [Demo instructions](../../demo/README.md#p8-receiver-workspace)

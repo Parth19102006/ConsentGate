@@ -1,6 +1,6 @@
 # ConsentGate release evaluation
 
-The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. Hosted Compose passed on the previous build. The receiver shutdown correction awaits a new hosted run.
+The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. Mario independently verified the corrected build, including the Linux receiver regression and clean Compose. Parth's final acceptance and release authorization remain pending.
 
 ## Reproduce the measurements
 
@@ -95,6 +95,20 @@ The separate [full regression](https://github.com/Parth19102006/ConsentGate/acti
 
 The correction detaches the worker before cleanup, waits for exit and closes both streams even when stdin close fails. Only the secondary broken pipe during abort is handled as part of the failed call. A genuine unexpected exit during ordinary shutdown still raises an error. The [receiver tests](../../backend/tests/test_receiver.py) exercise three kill, timeout, restart and cleanup cycles with a deterministic close failure, repeated cleanup and the original HTTP 503 checks.
 
+### Corrected build
+
+Mario independently verified source `73e0c2f5085932d740401625e69bc2ccb0f9a5a5`. Parth authorized the test-only branch `qa/p9-compose-73e0c2f` at `49a4671cb8562a93ea5f2875087ed21db5dd7eb8`. Its only change from the direct parent was `.github/workflows/p9-quality.yml`.
+
+- The [full regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661001) passed 210/210 backend tests on Linux Python 3.14.11 and 7/7 frontend tests. Ruff lint and format, strict Pyright, migration, build and pip check passed. The prior broken-pipe failure is closed.
+- The [P9 quality run](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661083) verified the exact parent, a clean no-cache Docker Compose build, integrated smoke, isolated sender allow, revoke and block checks, and checkpoint tamper detection. Locked installs and audits reported zero known vulnerabilities. Two Chromium walkthroughs, fresh smoke and synthetic measurements passed.
+- The independent Windows archive passed 5/5 receiver tests and 210/210 backend tests with installed dependencies that were only partially pinned.
+
+The corrected hosted run reproduced nine unique true positives with zero false positives and zero false negatives across four complete cases. Two cases were incomplete. Classification yielded 27 true positives, four false positives, eight false negatives and 11 true negatives. Precision was 0.87097, recall 0.77143 and F1 0.81818. All ten ambiguous examples returned unknown.
+
+The sender permitted 32 requests and denied ten, including six after withdrawal. Field decisions included 63 allows, one mask and 96 strips. The proof resolved 3/3 findings and one denied comparison was inconclusive. The receiver accepted one attempt, quarantined two and rejected two, withholding two paths. Both audit chains verified through 42 sender and five receiver entries.
+
+Linux timing used one client, two warm-up pairs and 24 measured pairs. Direct p50/p95 were 21.547/42.113 ms. Gateway p50/p95 were 79.106/110.334 ms at 12.628 requests/s. The paired increase was 57.622/108.555 ms. These synthetic measurements establish neither production capacity nor regulatory compliance.
+
 ## Release checks
 
 | Check | Result |
@@ -104,7 +118,7 @@ The correction detaches the worker before cleanup, waits for exit and closes bot
 | Frontend | 7/7 Vitest cases. ESLint, TypeScript and Vite passed. |
 | Dependency review | All 29 Python pins installed in a separate virtual environment. pip-audit 2.10.1 reported no known vulnerabilities in the pinned requirements. npm ci, npm audit and npm audit --omit=dev reported zero vulnerabilities. |
 | Browser | The [Chromium test](../../frontend/tests/dashboard_browser.py) passed again on the corrected Windows export. It exercised sender first, reset, then sender and receiver together. It checked keyboard navigation, mobile layout, isolated role sessions, stale recovery, proof and audit downloads. |
-| Containers | The prior QA branch passed [Compose and isolation](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849). The correction requires a new hosted check. Docker and WSL are unavailable locally. |
+| Containers | The corrected source passed [hosted clean Compose and isolation](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661083). Docker and WSL are unavailable locally. |
 
 The [scanner tests](../../backend/tests/test_scanner.py) cover schema variations, scope, errors and bounds. [Classifier tests](../../backend/tests/test_classification.py) cover aliases, format signals and sanitized evidence. [Control tests](../../backend/tests/test_control.py) cover grants, expiry, revocation, role restrictions and absence of demo routes on the standard API. [Gateway tests](../../backend/tests/test_gateway.py) cover recursive projection, masking, unauthorized requests, malformed upstream responses, concurrency, failed writes and chain integrity. [Proof tests](../../backend/tests/test_proof.py) check comparison identity, missing evidence, failure states and residual findings. [Receiver tests](../../backend/tests/test_receiver.py) cover scope, replay, review, privacy and cleanup.
 

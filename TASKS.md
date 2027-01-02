@@ -91,5 +91,6 @@
 - [x] Verify locked installs, audits, full regression, browser walkthrough and redacted evidence. Record the silent backup and presenter guide.
 - [x] Record the prior [hosted Compose, isolation and browser checks](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849).
 - [x] Correct receiver abort cleanup and verify repeated recovery, genuine shutdown errors and the full Windows suite.
-- [ ] Repeat hosted verification for the corrected SHA, including the [Linux receiver regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132633/job/164911609962) and clean Compose.
-- [ ] Mario independently verifies P9. Obtain owner acceptance before release.
+- [x] Verify the corrected source with the [Linux regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661001) and [clean Compose and isolation checks](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661083).
+- [x] Mario independently verified P9 at 73e0c2f5085932d740401625e69bc2ccb0f9a5a5.
+- [ ] Record Parth's final acceptance and separate release authorization.
