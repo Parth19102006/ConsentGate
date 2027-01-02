@@ -1,6 +1,6 @@
 # ConsentGate release evaluation
 
-The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. The Compose smoke test remains pending on a Docker host.
+The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. Hosted Compose passed on the previous build. The receiver shutdown correction awaits a new hosted run.
 
 ## Reproduce the measurements
 
@@ -87,16 +87,24 @@ The first measurement at `4989c3c8c77d6a8158d4ce95db23d6ad86e90fd6` used the sam
 
 One recording attempt returned HTTP 502 during the handoff. A separate fresh-archive smoke run failed the gateway projection assertion during timing. The 502 released no fields. The original worker loaded FastAPI and HTTPX for every request. The corrected worker calls the [shared fixture reader](../../demo/loan_data.py) directly over the private pipe. The three-second deadline remains in force. The [adapter regression](../../backend/tests/test_demo.py) compares status and response bytes across all six saved cases and checks a missing credential. The smoke test runs one direct and one protected request before the rest of its workflow. The benchmark runs separately. The measured improvement is specific to these runs.
 
+### Hosted measurements and regression
+
+Mario reported the [hosted P9 results](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849) for QA commit `5dcd6a822de5dd8cb26aba084b26601d00b42129`. It added only a workflow to local release `4784e1291bf2bc7c8e4f41beb66c53b69598e80d`. The clean no-cache Compose build, integrated smoke, isolated sender roles, dependency audits and two browser walkthroughs passed. The hosted synthetic counts and classifier score matched the Windows run. With one client and 24 measured pairs, gateway p50/p95 were 78.534/99.814 ms. The paired increase was 57.086/98.293 ms. These timings describe that hosted run and establish no capacity target.
+
+The separate [full regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132633/job/164911609962) passed frontend tests, lint, types and migration. The Linux Python 3.14.11 backend passed 208 tests and failed one. In `test_receiver_worker_shutdown_and_restart`, a killed worker caused a broken pipe during flush. A second broken pipe during stdin close interrupted cleanup before the bridge cleared its process reference.
+
+The correction detaches the worker before cleanup, waits for exit and closes both streams even when stdin close fails. Only the secondary broken pipe during abort is handled as part of the failed call. A genuine unexpected exit during ordinary shutdown still raises an error. The [receiver tests](../../backend/tests/test_receiver.py) exercise three kill, timeout, restart and cleanup cycles with a deterministic close failure, repeated cleanup and the original HTTP 503 checks.
+
 ## Release checks
 
 | Check | Result |
 | --- | --- |
 | Fresh Windows archive | Clean npm install and production build. The local smoke test passed startup, health, role checks, reset, sender and receiver flow. |
-| Backend | 209/209 pytest cases. Ruff lint and formatting, strict Pyright, Alembic upgrade and pip check passed. |
+| Backend | The original Windows build passed 209/209. The receiver correction passed 210/210 pytest cases. Ruff lint and formatting, strict Pyright, Alembic upgrade and pip check passed. |
 | Frontend | 7/7 Vitest cases. ESLint, TypeScript and Vite passed. |
 | Dependency review | All 29 Python pins installed in a separate virtual environment. pip-audit 2.10.1 reported no known vulnerabilities in the pinned requirements. npm ci, npm audit and npm audit --omit=dev reported zero vulnerabilities. |
-| Browser | The [Chromium test](../../frontend/tests/dashboard_browser.py) exercised sender first, reset, then sender and receiver together. It checked keyboard navigation, mobile layout, isolated role sessions, stale recovery, proof and audit downloads. |
-| Containers | **Pending.** Docker was unavailable. The [Compose configuration](../../demo/release/compose.yml) and [smoke script](../../demo/release/smoke.py) are ready for a Docker host. |
+| Browser | The [Chromium test](../../frontend/tests/dashboard_browser.py) passed again on the corrected Windows export. It exercised sender first, reset, then sender and receiver together. It checked keyboard navigation, mobile layout, isolated role sessions, stale recovery, proof and audit downloads. |
+| Containers | The prior QA branch passed [Compose and isolation](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849). The correction requires a new hosted check. Docker and WSL are unavailable locally. |
 
 The [scanner tests](../../backend/tests/test_scanner.py) cover schema variations, scope, errors and bounds. [Classifier tests](../../backend/tests/test_classification.py) cover aliases, format signals and sanitized evidence. [Control tests](../../backend/tests/test_control.py) cover grants, expiry, revocation, role restrictions and absence of demo routes on the standard API. [Gateway tests](../../backend/tests/test_gateway.py) cover recursive projection, masking, unauthorized requests, malformed upstream responses, concurrency, failed writes and chain integrity. [Proof tests](../../backend/tests/test_proof.py) check comparison identity, missing evidence, failure states and residual findings. [Receiver tests](../../backend/tests/test_receiver.py) cover scope, replay, review, privacy and cleanup.
 

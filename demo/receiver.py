@@ -123,22 +123,33 @@ class Receiver:
         process = self.process
         if process is None:
             return
-        if abort:
-            process.kill()
-        elif process.stdin:
-            # EOF lets the worker leave its client context and dispose its engine.
-            process.stdin.close()
+        # A failed close must never leave a dead worker available for reuse.
+        self.process = None
         try:
-            code = process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            code = process.wait(timeout=5)
+            try:
+                if abort:
+                    if process.poll() is None:
+                        process.kill()
+                elif process.stdin:
+                    # EOF lets the worker dispose its engine before exiting.
+                    process.stdin.close()
+            finally:
+                try:
+                    code = process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    code = process.wait(timeout=5)
         finally:
-            if process.stdin:
-                process.stdin.close()
-            if process.stdout:
-                process.stdout.close()
-            self.process = None
+            try:
+                if process.stdin and not process.stdin.closed:
+                    process.stdin.close()
+            except BrokenPipeError:
+                # A buffered write can flush again on close after a failed call.
+                if not abort:
+                    raise
+            finally:
+                if process.stdout:
+                    process.stdout.close()
         if code and not abort:
             raise RuntimeError("Receiver did not shut down cleanly")
 

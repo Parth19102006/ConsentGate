@@ -154,9 +154,16 @@ Mario verified the exact archive and roadmap, 207 backend and seven frontend tes
 
 ## P9 — Evaluation and local release
 
-**AWAITING VERIFICATION** by Mario on feat/release-evaluation. The clean Compose gate remains open.
+**AWAITING VERIFICATION** by Mario on feat/release-evaluation. The corrected build requires renewed hosted verification.
 
 - The [launcher](demo/__main__.py), [measurement runner](demo/measure.py), [release fixtures](demo/fixtures/classification/release.json) and [browser capture](frontend/tests/recording.py) were introduced at 4989c3c8c77d6a8158d4ce95db23d6ad86e90fd6. A recording handoff returned HTTP 502 and a clean-archive smoke failed during timing. The corrected build c267db248ef032e9367bbaa6bdaa1f779882ac0a uses the shared [fixture reader](demo/loan_data.py) in the private worker and separates smoke from timing.
 - The [evaluation](docs/p9/report.md) records 9/9 unique paths across four complete cases, two incomplete cases and 81.8% F1 on 50 scored fields out of 60. The matched proof resolved 3/3. All six post-revocation requests were denied. The 24 paired measurements showed a median increase of 296.518 ms and p95 increase of 369.458 ms. [Raw aggregate results](docs/p9/measurements.json).
 - The corrected archive passed 209 backend and seven frontend tests, clean local smoke, lint, formatting, types, migration and build. pip-audit and both npm audit scopes returned zero known vulnerabilities. Two browser reruns passed after an intermittent stale warning at the final denied re-scan. The [silent recording](docs/p9/walkthrough.webm) shows the completed sender and receiver flow. The [presenter guide](docs/p9/pitch.md) includes updated pitch copy.
-- Docker was unavailable. The [clean Compose smoke](demo/release/compose.yml) and the updated [sender isolation run](demo/isolation/run.py) await an authorized Docker host. No hosted CI or deployment ran for P9.
+- Mario reported that the [hosted P9 workflow](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849) passed clean Compose, isolation, dependency audits, metrics and two browser walkthroughs. QA commit 5dcd6a822de5dd8cb26aba084b26601d00b42129 added only a workflow to release 4784e1291bf2bc7c8e4f41beb66c53b69598e80d. The [report](docs/p9/report.md#hosted-measurements-and-regression) records the hosted timings separately.
+- The [Linux regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132633/job/164911609962) passed 208 backend and seven frontend tests. One receiver test failed during broken-pipe cleanup. Parth authorized the targeted correction only.
+
+### P9 receiver cleanup correction
+
+The [receiver bridge](demo/receiver.py) now detaches a failed worker before reaping it and closing both pipes. A secondary broken pipe during abort preserves the original HTTP 503 response. Unexpected exits during ordinary shutdown still raise an error. The [regression](backend/tests/test_receiver.py) reproduced the close failure on Windows before the fix. Three repeated kill, timeout, restart and cleanup cycles passed afterward.
+
+A fresh staged export passed 210/210 pytest and 7/7 Vitest cases, pip check, Ruff lint and formatting, strict Pyright, Alembic, ESLint, TypeScript, Vite, the synthetic smoke and the two-session Chromium walkthrough. The Python pins were verified in the existing isolated environment. Clean npm ci, both npm audits and pip-audit reported zero known vulnerabilities. Linux and Docker are unavailable locally. The corrected revision awaits a hosted rerun and independent review.

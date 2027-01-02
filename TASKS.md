@@ -89,5 +89,7 @@
 - [x] Freeze the synthetic workload and record discovery, classifier, sender, receiver, audit and latency measurements.
 - [x] Package the launcher, reset, clean local smoke, architecture, API examples and release notes.
 - [x] Verify locked installs, audits, full regression, browser walkthrough and redacted evidence. Record the silent backup and presenter guide.
-- [ ] Run the clean Compose test on an authorized Docker host. Docker is unavailable locally.
+- [x] Record the prior [hosted Compose, isolation and browser checks](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132849).
+- [x] Correct receiver abort cleanup and verify repeated recovery, genuine shutdown errors and the full Windows suite.
+- [ ] Repeat hosted verification for the corrected SHA, including the [Linux receiver regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53252132633/job/164911609962) and clean Compose.
 - [ ] Mario independently verifies P9. Obtain owner acceptance before release.

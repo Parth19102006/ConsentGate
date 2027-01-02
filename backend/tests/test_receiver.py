@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
 from secrets import token_bytes, token_urlsafe
 from tempfile import TemporaryDirectory
@@ -149,14 +150,28 @@ def test_receiver_worker_shutdown_and_restart(
                 assert worker is not None
                 worker.kill()
                 worker.wait(timeout=5)
+                assert worker.stdin is not None and worker.stdout is not None
+                source, sink = worker.stdin, worker.stdout
+
+                def broken_close(close: Callable[[], None] = source.close) -> None:
+                    try:
+                        close()
+                    finally:
+                        raise BrokenPipeError("Synthetic pipe failure")
+
+                monkeypatch.setattr(source, "close", broken_close)
                 with pytest.raises(HTTPException) as fault:
                     bridge.call("/api/receiver/events", authorization=token)
                 assert fault.value.status_code == 503 and bridge.process is None
+                assert fault.value.detail == "RECEIVER_UNAVAILABLE"
+                assert source.closed and sink.closed
+                bridge.stop(abort=True)
                 with monkeypatch.context() as patch:
                     patch.setattr("demo.receiver.CALL_TIMEOUT", 0.0)
                     with pytest.raises(HTTPException) as timeout:
                         bridge.call("/api/receiver/events", authorization=token)
                     assert timeout.value.status_code == 503 and bridge.process is None
+                    assert timeout.value.detail == "RECEIVER_UNAVAILABLE"
                 assert (
                     bridge.call("/api/receiver/events", authorization=token).status_code
                     == 200
@@ -166,7 +181,26 @@ def test_receiver_worker_shutdown_and_restart(
             finally:
                 bridge.close()
             assert worker.returncode == 0
+            bridge.close()
         assert not Path(directory).exists()
+
+
+def test_receiver_close_reports_unexpected_exit(tmp_path: Path) -> None:
+    with TemporaryDirectory(dir=tmp_path) as directory:
+        operator = token_urlsafe(32)
+        bridge = Receiver(Path(directory), operator, token_bytes(32))
+        assert (
+            bridge.call("/api/receiver/login", {"token": operator}).status_code == 200
+        )
+        worker = bridge.process
+        assert worker is not None
+        worker.kill()
+        worker.wait(timeout=5)
+        with pytest.raises(RuntimeError, match="did not shut down cleanly"):
+            bridge.close()
+        assert bridge.process is None
+        bridge.close()
+    assert not Path(directory).exists()
 
 
 def test_receiver_role_isolation_and_validation() -> None:
