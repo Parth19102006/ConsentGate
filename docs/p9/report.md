@@ -1,6 +1,6 @@
 # ConsentGate release evaluation
 
-The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. Mario independently verified the corrected build, including the Linux receiver regression and clean Compose. Parth's final acceptance and release authorization remain pending.
+The local sender and receiver completed the synthetic lending workflow. The scanner found all nine planted paths in the four comparable cases. The gateway removed all three undeclared fields in the matched proof. The receiver then withheld one additional field under its own manifest. Mario independently verified the corrected build, including the Linux receiver regression and clean Compose. Parth authorized main integration on 2 January 2027 after independent verification; deployment and any separate release tag are not authorized.
 
 ## Reproduce the measurements
 

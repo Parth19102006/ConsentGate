@@ -93,4 +93,4 @@
 - [x] Correct receiver abort cleanup and verify repeated recovery, genuine shutdown errors and the full Windows suite.
 - [x] Verify the corrected source with the [Linux regression](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661001) and [clean Compose and isolation checks](https://github.com/Parth19102006/ConsentGate/actions/runs/53255661083).
 - [x] Mario independently verified P9 at 73e0c2f5085932d740401625e69bc2ccb0f9a5a5.
-- [ ] Record Parth's final acceptance and separate release authorization.
+- [x] Record Parth's conditional acceptance for main integration, satisfied by Mario's verification on 2 January 2027. Deployment and release tags are not authorized.

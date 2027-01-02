@@ -21,6 +21,6 @@ The sender removed all three undeclared fields in the matched replay. All six ca
 
 The 60-field classifier evaluation yielded 81.8% F1 across 50 unambiguous examples. The local gateway median was 299 ms across 24 requests, including a fresh worker process on each call. The hosted Linux median was 79 ms across 24 requests. These results describe separate synthetic runs.
 
-Independent verification confirmed the receiver cleanup fix. All 210 backend and seven frontend tests passed on Linux, along with clean Docker Compose and two browser walkthroughs. Owner acceptance and release authorization remain pending.
+Independent verification confirmed the receiver cleanup fix. All 210 backend and seven frontend tests passed on Linux, along with clean Docker Compose and two browser walkthroughs. Parth authorized integration into main after verification on 2 January 2027; no deployment or separate release tag was authorized.
 
 [Evidence and workload](report.md) · [Demo instructions](../../demo/README.md#p8-receiver-workspace)
